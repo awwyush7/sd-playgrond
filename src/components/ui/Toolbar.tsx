@@ -53,13 +53,13 @@ export function Toolbar() {
   const simSpeed         = useSimulationStore(s => s.simSpeed)
   const setSimSpeed      = useSimulationStore(s => s.setSimSpeed)
 
-  const templateDD = useDropdown()
-  const saveDD     = useDropdown()
+  const { ref: templateRef, ...templateDD } = useDropdown()
+  const { ref: saveRef, ...saveDD } = useDropdown()
 
   const [shareToast, setShareToast] = useState(false)
   const [savePrompt, setSavePrompt] = useState(false)
   const [saveName, setSaveName]     = useState('')
-  const [savedGraphs, setSavedGraphs] = useState<SavedGraph[]>([])
+  const [savedGraphs, setSavedGraphs] = useState<SavedGraph[]>(listSaved)
 
   const errorCount = validationErrors.filter(e => e.type === 'error').length
   const isRunning  = status === 'running'
@@ -68,11 +68,6 @@ export function Toolbar() {
   const canRun     = errorCount === 0 && nodeCount > 0
 
   const blockReasons = validationErrors.filter(e => e.type === 'error').map(e => e.message).slice(0, 3)
-
-  // Refresh saved list when save dropdown opens
-  useEffect(() => {
-    if (saveDD.open) setSavedGraphs(listSaved())
-  }, [saveDD.open, listSaved])
 
   async function handleShare() {
     const param = serializeToURL()
@@ -105,16 +100,16 @@ export function Toolbar() {
   }
 
   const SPEEDS = [
-    { label: '0.5×', value: 0.5, hint: 'Fast' },
-    { label: '1×',   value: 1.0, hint: 'Normal' },
-    { label: '2×',   value: 2.0, hint: 'Slow' },
+    { label: '0.5×', value: 0.5, hint: 'Half speed' },
+    { label: '1×',   value: 1,   hint: 'Real time' },
+    { label: '3×',   value: 3,   hint: 'Three times faster' },
   ]
 
   return (
-    <div className="relative flex items-center gap-1 h-11 px-3 border-b border-white/[0.06] bg-[#080810]/95 backdrop-blur-md flex-shrink-0 z-20">
+    <div className="relative flex items-center gap-1 h-11 px-3 max-md:overflow-x-auto border-b border-white/[0.06] bg-[#0e0f12] flex-shrink-0 z-20">
       {/* Brand */}
       <div className="flex items-center gap-2 mr-1.5 select-none flex-shrink-0">
-        <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-violet-500 via-blue-500 to-cyan-500 flex items-center justify-center shadow-[0_0_12px_rgba(139,92,246,0.35)]">
+        <div className="w-6 h-6 rounded-md border border-white/20 flex items-center justify-center text-white/80">
           <LayersIcon />
         </div>
         <span className="text-[13px] font-semibold text-white/70 tracking-tight hidden sm:block">SD Playground</span>
@@ -123,7 +118,7 @@ export function Toolbar() {
       <div className="w-px h-4 bg-white/10 mx-1" />
 
       {/* Templates dropdown */}
-      <div className="relative" ref={templateDD.ref}>
+      <div className="relative" ref={templateRef}>
         <Btn onClick={() => templateDD.setOpen(o => !o)} variant="ghost">
           <LayersIcon />
           <span>Templates</span>
@@ -131,7 +126,7 @@ export function Toolbar() {
         </Btn>
         {templateDD.open && (
           <div className="absolute top-full left-0 mt-1.5 w-72 bg-[#13131f] border border-white/10 rounded-xl shadow-2xl z-50 overflow-hidden">
-            <p className="text-[9px] text-white/30 uppercase tracking-widest font-mono px-3 pt-2.5 pb-1">Architectures</p>
+            <p className="text-[10px] text-white/55 uppercase tracking-widest font-mono px-3 pt-2.5 pb-1">Architectures</p>
             {TEMPLATES.filter(t => t.badge !== 'Scenario').map(t => (
               <button
                 key={t.id}
@@ -146,18 +141,18 @@ export function Toolbar() {
                   <div className="flex items-center gap-1.5">
                     <span className="text-[12px] text-white/80 font-medium">{t.name}</span>
                     <span className={cn(
-                      'text-[8px] px-1.5 py-0.5 rounded font-mono uppercase tracking-wide',
+                      'text-[10px] px-1.5 py-0.5 rounded font-mono uppercase tracking-wide',
                       t.badge === 'Beginner'     && 'bg-emerald-500/15 text-emerald-400',
                       t.badge === 'Intermediate' && 'bg-blue-500/15 text-blue-400',
                       t.badge === 'Advanced'     && 'bg-violet-500/15 text-violet-400',
                     )}>{t.badge}</span>
                   </div>
-                  <p className="text-[10px] text-white/35 font-mono mt-0.5 truncate">{t.description}</p>
+                  <p className="text-[10px] text-white/55 font-mono mt-0.5 truncate">{t.description}</p>
                 </div>
               </button>
             ))}
             <div className="border-t border-white/[0.06] mt-1">
-              <p className="text-[9px] text-white/30 uppercase tracking-widest font-mono px-3 pt-2.5 pb-1">Failure Scenarios</p>
+              <p className="text-[10px] text-white/55 uppercase tracking-widest font-mono px-3 pt-2.5 pb-1">Failure Scenarios</p>
               {TEMPLATES.filter(t => t.badge === 'Scenario').map(t => (
                 <button
                   key={t.id}
@@ -171,9 +166,9 @@ export function Toolbar() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="text-[12px] text-white/80 font-medium">{t.name}</span>
-                      <span className="text-[8px] px-1.5 py-0.5 rounded font-mono uppercase tracking-wide bg-orange-500/15 text-orange-400">{t.badge}</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded font-mono uppercase tracking-wide bg-orange-500/15 text-orange-400">{t.badge}</span>
                     </div>
-                    <p className="text-[10px] text-white/35 font-mono mt-0.5 truncate">{t.description}</p>
+                    <p className="text-[10px] text-white/55 font-mono mt-0.5 truncate">{t.description}</p>
                   </div>
                 </button>
               ))}
@@ -190,7 +185,7 @@ export function Toolbar() {
           {isRunning ? <StopIcon /> : <PlayIcon />}
           <span>{isRunning ? 'Stop' : 'Run'}</span>
           {!isRunning && errorCount > 0 && (
-            <span className="w-4 h-4 rounded-full bg-red-500/80 text-[8px] font-bold flex items-center justify-center flex-shrink-0">
+            <span className="w-4 h-4 rounded-full bg-red-500/80 text-[10px] font-bold flex items-center justify-center flex-shrink-0">
               {errorCount}
             </span>
           )}
@@ -198,15 +193,15 @@ export function Toolbar() {
         {!isRunning && !canRun && blockReasons.length > 0 && (
           <div className="absolute top-full left-0 mt-2 w-64 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">
             <div className="bg-[#1a1a2a] border border-red-500/20 rounded-xl p-3 shadow-xl">
-              <p className="text-[9px] text-red-400 font-semibold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+              <p className="text-[10px] text-red-400 font-semibold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                 <WarnIcon /> Blocking issues
               </p>
               <div className="space-y-1">
                 {blockReasons.map((msg, i) => (
-                  <p key={i} className="text-[10px] text-white/45 font-mono leading-relaxed">• {msg}</p>
+                  <p key={i} className="text-[10px] text-white/65 font-mono leading-relaxed">• {msg}</p>
                 ))}
               </div>
-              <p className="text-[9px] text-white/25 mt-2 border-t border-white/[0.06] pt-2">
+              <p className="text-[10px] text-white/55 mt-2 border-t border-white/[0.06] pt-2">
                 Fix in the config panel, or load a Template
               </p>
             </div>
@@ -215,7 +210,7 @@ export function Toolbar() {
         {!isRunning && nodeCount === 0 && (
           <div className="absolute top-full left-0 mt-2 w-52 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">
             <div className="bg-[#1a1a2a] border border-white/10 rounded-xl p-3 shadow-xl">
-              <p className="text-[10px] text-white/40 font-mono">Drag components onto the canvas, or pick a Template to get started</p>
+              <p className="text-[10px] text-white/55 font-mono">Drag components onto the canvas, or pick a Template to get started</p>
             </div>
           </div>
         )}
@@ -241,7 +236,7 @@ export function Toolbar() {
                   'px-2 py-0.5 rounded text-[10px] font-mono transition-all',
                   simSpeed === s.value
                     ? 'bg-white/15 text-white/90'
-                    : 'text-white/35 hover:text-white/60 hover:bg-white/[0.05]'
+                    : 'text-white/55 hover:text-white/60 hover:bg-white/[0.05]'
                 )}
               >
                 {s.label}
@@ -254,8 +249,8 @@ export function Toolbar() {
       <div className="flex-1" />
 
       {/* Save / Load */}
-      <div className="relative" ref={saveDD.ref}>
-        <Btn onClick={() => saveDD.setOpen(o => !o)} variant="ghost" disabled={nodeCount === 0 && savedGraphs.length === 0}>
+      <div className="relative" ref={saveRef}>
+        <Btn onClick={() => { setSavedGraphs(listSaved()); saveDD.setOpen(o => !o) }} variant="ghost" disabled={nodeCount === 0 && savedGraphs.length === 0}>
           <SaveIcon />
           <span>Saved</span>
           <ChevronIcon />
@@ -290,10 +285,10 @@ export function Toolbar() {
 
             {/* Saved list */}
             {savedGraphs.length === 0 ? (
-              <p className="text-[10px] text-white/25 font-mono text-center py-4">No saved graphs yet</p>
+              <p className="text-[10px] text-white/55 font-mono text-center py-4">No saved graphs yet</p>
             ) : (
               <div className="max-h-52 overflow-y-auto">
-                <p className="text-[9px] text-white/25 uppercase tracking-widest font-mono px-3 pt-2 pb-1">Your Graphs</p>
+                <p className="text-[10px] text-white/55 uppercase tracking-widest font-mono px-3 pt-2 pb-1">Your Graphs</p>
                 {savedGraphs.map((g, i) => (
                   <div key={i} className="flex items-center gap-1 px-2 py-1 hover:bg-white/[0.04] group">
                     <button
@@ -301,13 +296,13 @@ export function Toolbar() {
                       className="flex-1 text-left"
                     >
                       <p className="text-[11px] text-white/70 font-medium">{g.name}</p>
-                      <p className="text-[9px] text-white/25 font-mono">
+                      <p className="text-[10px] text-white/55 font-mono">
                         {new Date(g.savedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                       </p>
                     </button>
                     <button
                       onClick={() => { deleteSaved(i); setSavedGraphs(listSaved()) }}
-                      className="opacity-0 group-hover:opacity-100 text-white/25 hover:text-red-400 transition-all p-1"
+                      className="opacity-0 group-hover:opacity-100 text-white/55 hover:text-red-400 transition-all p-1"
                       title="Delete"
                     >
                       <TrashIcon />
@@ -355,7 +350,7 @@ function Btn({ onClick, disabled, variant = 'ghost', children }: BtnProps) {
         variant === 'primary' && 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 hover:bg-emerald-500/25 hover:border-emerald-400/40',
         variant === 'danger'  && 'bg-red-500/15 text-red-300 border border-red-500/25 hover:bg-red-500/25 hover:border-red-400/40',
         variant === 'warning' && 'bg-violet-500/15 text-violet-300 border border-violet-500/25 hover:bg-violet-500/25',
-        variant === 'ghost'   && 'text-white/40 hover:text-white/70 hover:bg-white/[0.05]',
+        variant === 'ghost'   && 'text-white/55 hover:text-white/70 hover:bg-white/[0.05]',
       )}
     >
       {children}

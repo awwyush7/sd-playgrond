@@ -2,80 +2,128 @@ import { create } from 'zustand'
 import { subscribeWithSelector } from 'zustand/middleware'
 import type {
   SimulationStatus,
-  Packet,
+  AnimatedPacket,
   NodeMetrics,
+  HistoryPoint,
+  Disturbance,
   TraceStep,
   AppNode,
   AppEdge,
 } from '../types'
-import { createSimulationTick } from '../simulation/engine'
+import { createSimulation } from '../simulation/engine'
 import { buildTrace } from '../simulation/inspector'
 import { useGraphStore } from './graphStore'
 
+const TICK_MS = 100
+const TRANSIT_MS = 450
+const FAILURE_VISIBLE_MS = 600
+const MAX_DOTS_PER_EDGE_PER_TICK = 2
+
+interface StartOptions {
+  disturbances?: Disturbance[]
+  startAtMs?: number  // skip ahead, so the canvas opens in the middle of an incident
+}
+
 interface SimulationState {
   status: SimulationStatus
-  packets: Map<string, Packet>
+  packets: AnimatedPacket[]
   metrics: Map<string, NodeMetrics>
-  completedCount: number
-  droppedCount: number
-  simSpeed: number  // 0.5 = fast, 1.0 = normal, 2.0 = slow
+  history: HistoryPoint[]
+  succeededCount: number
+  failedCount: number
+  simSpeed: number  // simulated seconds per real second
   inspectTrace: TraceStep[] | null
   inspectStepIndex: number
   tickIntervalRef: ReturnType<typeof setInterval> | null
 }
 
 interface SimulationActions {
-  startSimulation: () => void
+  startSimulation: (options?: StartOptions) => void
   stopSimulation: () => void
   startInspect: () => void
   exitInspect: () => void
   nextStep: () => void
   prevStep: () => void
   setSimSpeed: (speed: number) => void
-  _setPackets: (packets: Map<string, Packet>) => void
-  _setMetrics: (metrics: Map<string, NodeMetrics>) => void
-  _setCounters: (completed: number, dropped: number) => void
 }
 
 export type SimulationStore = SimulationState & SimulationActions
 
+const EMPTY_RUN = {
+  packets: [] as AnimatedPacket[],
+  metrics: new Map<string, NodeMetrics>(),
+  history: [] as HistoryPoint[],
+  succeededCount: 0,
+  failedCount: 0,
+}
+
 export const useSimulationStore = create<SimulationStore>()(
   subscribeWithSelector((set, get) => ({
     status: 'idle',
-    packets: new Map(),
-    metrics: new Map(),
-    completedCount: 0,
-    droppedCount: 0,
+    ...EMPTY_RUN,
     simSpeed: 1.0,
     inspectTrace: null,
     inspectStepIndex: 0,
     tickIntervalRef: null,
 
-    startSimulation: () => {
+    startSimulation: ({ disturbances, startAtMs = 0 } = {}) => {
       const existing = get().tickIntervalRef
       if (existing !== null) clearInterval(existing)
 
-      const graphState = useGraphStore.getState()
-      const hasErrors = graphState.validationErrors.some(e => e.type === 'error')
-      if (hasErrors) return
+      let { nodes, edges } = useGraphStore.getState()
+      if (useGraphStore.getState().validationErrors.some(e => e.type === 'error')) return
 
-      const tick = createSimulationTick(
-        () => useGraphStore.getState(),
-        (packets) => set({ packets }),
-        (metrics) => set({ metrics }),
-        (completed, dropped) => set({ completedCount: completed, droppedCount: dropped }),
-        () => get().simSpeed,
-      )
+      let live = false
+      let nextId = 0
+      let fresh: AnimatedPacket[] = []
+      const drawn = new Map<string, number>()  // dots already added this tick, per edge or node
 
-      const intervalId = setInterval(tick, 100)
-      set({
-        status: 'running',
-        tickIntervalRef: intervalId,
-        packets: new Map(),
-        metrics: new Map(),
-        completedCount: 0,
-        droppedCount: 0,
+      function draw(key: string, limit: number, packet: Omit<AnimatedPacket, 'id' | 'startedAt' | 'transitMs'>) {
+        const count = drawn.get(key) ?? 0
+        if (!live || count >= limit) return
+        drawn.set(key, count + 1)
+        const offset = Math.random() * TICK_MS  // spreads dots that belong to the same tick
+        fresh.push({ ...packet, id: nextId++, startedAt: Date.now() + offset, transitMs: TRANSIT_MS / Math.max(1, get().simSpeed) })
+      }
+
+      const sim = createSimulation({
+        nodes, edges, disturbances,
+        seed: Math.floor(Math.random() * 2 ** 31),
+        onHop: hop => draw(hop.edgeId, MAX_DOTS_PER_EDGE_PER_TICK, {
+          nodeId: hop.targetNodeId, edgeId: hop.edgeId, kind: hop.isRetry ? 'retry' : 'request',
+        }),
+        onNodeFailure: nodeId => draw(nodeId, 1, { nodeId, edgeId: null, kind: 'failure' }),
       })
+      sim.advanceTo(startAtMs)
+      live = true
+
+      const publish = () => {
+        const now = Date.now()
+        const visible = get().packets.filter(p =>
+          now - p.startedAt < (p.kind === 'failure' ? FAILURE_VISIBLE_MS : p.transitMs))
+        set({
+          packets: [...visible, ...fresh],
+          metrics: sim.metrics(),
+          history: sim.history(),
+          succeededCount: sim.succeeded,
+          failedCount: sim.failed,
+        })
+        fresh = []
+        drawn.clear()
+      }
+
+      const intervalId = setInterval(() => {
+        const graph = useGraphStore.getState()
+        if (graph.nodes !== nodes || graph.edges !== edges) {
+          ({ nodes, edges } = graph)
+          sim.setGraph(nodes, edges)
+        }
+        sim.advanceTo(sim.now + TICK_MS * get().simSpeed)
+        publish()
+      }, TICK_MS)
+
+      set({ ...EMPTY_RUN, status: 'running', tickIntervalRef: intervalId })
+      publish()
     },
 
     stopSimulation: () => {
@@ -83,7 +131,7 @@ export const useSimulationStore = create<SimulationStore>()(
       if (tickIntervalRef !== null) {
         clearInterval(tickIntervalRef)
       }
-      set({ status: 'idle', tickIntervalRef: null, packets: new Map(), metrics: new Map(), completedCount: 0, droppedCount: 0 })
+      set({ status: 'idle', tickIntervalRef: null, ...EMPTY_RUN })
     },
 
     startInspect: () => {
@@ -101,7 +149,7 @@ export const useSimulationStore = create<SimulationStore>()(
           status: 'inspecting',
           inspectTrace: trace,
           inspectStepIndex: 0,
-          packets: new Map(),
+          packets: [],
         })
       } catch (err) {
         console.error('Inspect trace failed:', err)
@@ -125,9 +173,6 @@ export const useSimulationStore = create<SimulationStore>()(
     },
 
     setSimSpeed: (speed) => set({ simSpeed: speed }),
-    _setPackets: (packets) => set({ packets }),
-    _setMetrics: (metrics) => set({ metrics }),
-    _setCounters: (completed, dropped) => set({ completedCount: completed, droppedCount: dropped }),
   }))
 )
 

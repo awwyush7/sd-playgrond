@@ -34,16 +34,16 @@ export function GatewayNode({ id, data, selected }: NodeProps<AppNode>) {
           <div className="space-y-0.5">
             {cfg.rules.slice(0, 3).map(rule => (
               <div key={rule.id} className="flex items-center gap-1">
-                <span className="text-[9px] font-mono text-violet-300/60 bg-violet-400/10 px-1 rounded">
+                <span className="text-[10px] font-mono text-violet-300/60 bg-violet-400/10 px-1 rounded">
                   {rule.method}
                 </span>
-                <span className="text-[9px] text-white/50 font-mono truncate max-w-[80px]">
+                <span className="text-[10px] text-white/65 font-mono truncate max-w-[80px]">
                   {rule.pathPrefix}
                 </span>
               </div>
             ))}
             {ruleCount > 3 && (
-              <span className="text-[9px] text-white/30 font-mono">+{ruleCount - 3} more</span>
+              <span className="text-[10px] text-white/55 font-mono">+{ruleCount - 3} more</span>
             )}
           </div>
         )}

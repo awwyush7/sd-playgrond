@@ -1,35 +1,29 @@
 import { useEffect, useRef } from 'react'
+import { useStore } from '@xyflow/react'
 import { useSimulationStore } from '../../stores/simulationStore'
-import type { Packet, PacketStatus } from '../../types'
+import type { AnimatedPacket } from '../../types'
 
-const STATUS_COLOR: Record<PacketStatus, string> = {
-  pending: '#94a3b8',
-  'in-flight': '#22C55E',
-  completed: '#22C55E',
-  failed: '#EF4444',
-  dropped: '#F97316',
+const PACKET_COLOR: Record<AnimatedPacket['kind'], string> = {
+  request: '#22C55E',
+  retry: '#F59E0B',
+  failure: '#EF4444',
 }
 
-// Colors for terminal burst rings
-const BURST_COLOR: Partial<Record<PacketStatus, string>> = {
-  completed: '#22C55E',
-  failed:    '#EF4444',
-  dropped:   '#F97316',
-}
-
-const BURST_DURATION = 700  // ms
+const FAILURE_FADE_MS = 600
 
 type Point = { x: number; y: number }
-interface Burst { pos: Point; color: string; startTime: number }
 
 export function PacketOverlay() {
+  const zoomRef = useRef(1)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const animFrameRef = useRef<number>(0)
-  const packetsRef = useRef<Map<string, Packet>>(new Map())
-  const prevStatusRef = useRef<Map<string, PacketStatus>>(new Map())
-  const burstsRef = useRef<Burst[]>([])
+  const packetsRef = useRef<AnimatedPacket[]>([])
 
   const packets = useSimulationStore(s => s.packets)
+
+  // Dots shrink with the graph, so a zoomed-out phone view stays readable
+  const zoom = useStore(s => s.transform[2])
+  useEffect(() => { zoomRef.current = zoom }, [zoom])
 
   useEffect(() => {
     packetsRef.current = packets
@@ -90,7 +84,7 @@ export function PacketOverlay() {
 
     function drawDot(ctx: CanvasRenderingContext2D, pos: Point, color: string, alpha: number) {
       const dpr = window.devicePixelRatio
-      const r = 4.5 * dpr
+      const r = 4.5 * dpr * Math.min(1, Math.max(0.5, zoomRef.current))
       ctx.save()
       ctx.globalAlpha = alpha
       ctx.shadowColor = color
@@ -108,79 +102,23 @@ export function PacketOverlay() {
       ctx.restore()
     }
 
-    function drawBurst(ctx: CanvasRenderingContext2D, burst: Burst, now: number) {
-      const dpr = window.devicePixelRatio
-      const age = now - burst.startTime
-      const progress = age / BURST_DURATION  // 0→1
-      if (progress >= 1) return
-
-      const alpha = Math.max(0, 1 - progress)
-      const baseR = 5 * dpr
-      const r = baseR * (1 + progress * 4)  // expand from 5px to 25px
-
-      ctx.save()
-      ctx.globalAlpha = alpha * 0.7
-      ctx.strokeStyle = burst.color
-      ctx.lineWidth = 1.5 * dpr * (1 - progress * 0.5)
-      ctx.shadowColor = burst.color
-      ctx.shadowBlur = 8 * dpr * (1 - progress)
-      ctx.beginPath()
-      ctx.arc(burst.pos.x, burst.pos.y, r, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.restore()
-    }
-
     function draw() {
       if (!canvas || !ctx) return
       ctx.clearRect(0, 0, canvas.width, canvas.height)
 
       const now = Date.now()
 
-      // Detect newly terminal packets → spawn burst
-      for (const [id, packet] of packetsRef.current) {
-        const prev = prevStatusRef.current.get(id)
-        if (
-          prev === 'in-flight' &&
-          (packet.status === 'completed' || packet.status === 'failed' || packet.status === 'dropped')
-        ) {
-          const pos = getNodeCenter(packet.currentNodeId)
-          const color = BURST_COLOR[packet.status] ?? '#94a3b8'
-          if (pos) burstsRef.current.push({ pos, color, startTime: now })
+      for (const packet of packetsRef.current) {
+        const elapsed = now - packet.startedAt
+        if (packet.kind === 'failure') {
+          const alpha = 1 - elapsed / FAILURE_FADE_MS
+          const pos = alpha > 0 ? getNodeCenter(packet.nodeId) : null
+          if (pos) drawDot(ctx, pos, PACKET_COLOR.failure, alpha)
+          continue
         }
-      }
-      // Update previous status snapshot
-      const newPrev = new Map<string, PacketStatus>()
-      for (const [id, p] of packetsRef.current) newPrev.set(id, p.status)
-      prevStatusRef.current = newPrev
-
-      // Draw + prune bursts
-      burstsRef.current = burstsRef.current.filter(b => now - b.startTime < BURST_DURATION)
-      for (const burst of burstsRef.current) drawBurst(ctx, burst, now)
-
-      // Draw in-flight / failed / dropped dots
-      for (const packet of packetsRef.current.values()) {
-        if (packet.status === 'pending' || packet.status === 'completed') continue
-
-        const color = STATUS_COLOR[packet.status]
-        let pos: Point | null = null
-        let alpha = 1.0
-
-        if (packet.status === 'in-flight' && packet.currentEdgeId) {
-          const elapsed = now - packet.transitStartTime
-          const t = elapsed / Math.max(1, packet.transitMs)
-          pos = getEdgePoint(packet.currentEdgeId, t)
-        }
-
-        if (!pos && packet.currentNodeId) pos = getNodeCenter(packet.currentNodeId)
-        if (!pos) continue
-
-        if (packet.status === 'failed' || packet.status === 'dropped') {
-          const age = packet.completedAt ? now - packet.completedAt : 0
-          alpha = Math.max(0, 1 - age / 600)
-          if (alpha <= 0) continue
-        }
-
-        drawDot(ctx, pos, color, alpha)
+        const progress = elapsed / packet.transitMs
+        const pos = packet.edgeId && progress <= 1 ? getEdgePoint(packet.edgeId, progress) : null
+        if (pos) drawDot(ctx, pos, PACKET_COLOR[packet.kind], 1)
       }
 
       animFrameRef.current = requestAnimationFrame(draw)

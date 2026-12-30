@@ -29,7 +29,7 @@ export function CachePanel({ nodeId }: { nodeId: string }) {
               style={{ width: `${cfg.hitRate}%` }}
             />
           </div>
-          <span className="text-[10px] text-white/40 font-mono w-8">{cfg.hitRate}%</span>
+          <span className="text-[10px] text-white/55 font-mono w-8">{cfg.hitRate}%</span>
         </div>
       </Field>
 

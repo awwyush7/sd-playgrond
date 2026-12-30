@@ -43,7 +43,7 @@ export function ClientPanel({ nodeId }: { nodeId: string }) {
     <div className="space-y-3">
       {/* Total RPS — computed, read-only */}
       <div className="flex items-center justify-between px-1">
-        <span className="text-[10px] text-white/40 uppercase tracking-wide font-mono">Total RPS</span>
+        <span className="text-[10px] text-white/55 uppercase tracking-wide font-mono">Total RPS</span>
         <span className="text-[13px] font-bold font-mono text-white/70">{totalRps}</span>
       </div>
 
@@ -72,7 +72,7 @@ export function ClientPanel({ nodeId }: { nodeId: string }) {
                 {cfg.routes.length > 1 && (
                   <button
                     onClick={() => removeRoute(route.id)}
-                    className="text-white/20 hover:text-red-400/70 transition-colors text-[11px] font-mono flex-shrink-0 px-0.5"
+                    className="text-white/55 hover:text-red-400/70 transition-colors text-[11px] font-mono flex-shrink-0 px-0.5"
                     title="Remove route"
                   >
                     ✕
@@ -81,7 +81,7 @@ export function ClientPanel({ nodeId }: { nodeId: string }) {
               </div>
               {/* RPS row */}
               <div className="flex items-center gap-2">
-                <span className="text-[9px] text-white/30 font-mono">RPS</span>
+                <span className="text-[10px] text-white/55 font-mono">RPS</span>
                 <NumberInput
                   key={`rps-${route.id}`}
                   defaultValue={route.rps}
@@ -89,7 +89,7 @@ export function ClientPanel({ nodeId }: { nodeId: string }) {
                   max={200}
                   onCommit={v => updateRoute(route.id, { rps: Math.min(200, Math.max(1, v)) })}
                 />
-                <span className="text-[9px] text-white/25 font-mono whitespace-nowrap">
+                <span className="text-[10px] text-white/55 font-mono whitespace-nowrap">
                   {totalRps > 0 ? `${Math.round((route.rps / totalRps) * 100)}%` : '—'}
                 </span>
               </div>
@@ -100,7 +100,7 @@ export function ClientPanel({ nodeId }: { nodeId: string }) {
           <button
             onClick={addRoute}
             disabled={cfg.routes.length >= 6}
-            className="w-full py-1 text-[10px] font-mono text-white/30 hover:text-white/55 border border-dashed border-white/[0.08] hover:border-white/20 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+            className="w-full py-1 text-[10px] font-mono text-white/55 hover:text-white/55 border border-dashed border-white/[0.08] hover:border-white/20 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
           >
             + Add route
           </button>
@@ -115,7 +115,7 @@ export function ClientPanel({ nodeId }: { nodeId: string }) {
 export function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-[10px] text-white/40 uppercase tracking-wide font-mono">{label}</label>
+      <label className="text-[10px] text-white/55 uppercase tracking-wide font-mono">{label}</label>
       {children}
     </div>
   )

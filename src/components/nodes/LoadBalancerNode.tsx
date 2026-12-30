@@ -30,11 +30,11 @@ export function LoadBalancerNode({ id, data, selected }: NodeProps<AppNode>) {
     >
       <div className="mt-1 flex flex-col gap-0.5">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-white/40 font-mono">Algo</span>
+          <span className="text-[10px] text-white/55 font-mono">Algo</span>
           <span className="text-[10px] text-orange-300/70 font-mono">{cfg.algorithm}</span>
         </div>
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-white/40 font-mono">Targets</span>
+          <span className="text-[10px] text-white/55 font-mono">Targets</span>
           <span className="text-[10px] text-white/70 font-mono">{targetCount}</span>
         </div>
       </div>

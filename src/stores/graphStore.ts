@@ -107,6 +107,7 @@ interface GraphActions {
   serializeToURL: () => string
   loadFromURL: (param: string) => void
   resetGraph: () => void
+  setGraph: (nodes: AppNode[], edges: AppEdge[]) => void
   saveToLocal: (name: string) => void
   loadFromLocal: (index: number) => void
   deleteSaved: (index: number) => void
@@ -263,6 +264,10 @@ export const useGraphStore = create<GraphStore>()(
       } catch {
         console.error('Failed to load graph from URL')
       }
+    },
+
+    setGraph: (nodes, edges) => {
+      set({ nodes, edges, selectedNodeId: null, ...runValidation(nodes, edges) })
     },
 
     resetGraph: () => {

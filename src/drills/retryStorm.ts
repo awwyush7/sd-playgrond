@@ -1,0 +1,49 @@
+import type { Drill } from './types'
+import { node, edge } from './graph'
+
+export const retryStorm: Drill = {
+  id: 'still-down',
+  title: 'It recovered, but we did not',
+  level: 'Hard',
+  minutes: 8,
+  summary: 'The slow dependency is healthy again. Checkout is still down.',
+  alert: 'Checkout has been failing since the payment provider slowed down for 8 seconds. The provider recovered some time ago, but almost every checkout still fails.',
+  context: [
+    'Customers start 100 checkouts a second.',
+    'The Payments API has 10 workers and takes about 40ms, so it can handle about 250 calls a second.',
+    'On a normal day 2% of payment calls fail for no clear reason. That is why someone added retries.',
+  ],
+  graph: {
+    nodes: [
+      node('client', 'Customers', 0, 120, { nodeType: 'client', routes: [{ id: 'checkout', method: 'POST', path: '/checkout', rps: 100 }] }),
+      node('gateway', 'API Gateway', 230, 120, { nodeType: 'gateway', rules: [{ id: 'checkout', method: 'POST', pathPrefix: '/checkout', targetNodeId: 'checkout' }] }),
+      node('checkout', 'Checkout', 460, 120, { nodeType: 'service', latencyMs: 10, errorRate: 0, workers: 500, timeoutMs: 300, maxRetries: 3, backoffMs: 50, retryBudgetPct: 100 }),
+      node('payments', 'Payments API', 690, 120, { nodeType: 'service', latencyMs: 40, errorRate: 2, workers: 10 }),
+    ],
+    edges: [edge('client', 'gateway'), edge('gateway', 'checkout'), edge('checkout', 'payments')],
+  },
+  disturbances: [{ nodeId: 'payments', fromMs: 10_000, untilMs: 18_000, latencyFactor: 10 }],
+  liveFromMs: 40_000,
+  knobs: [
+    { kind: 'number', id: 'timeout', nodeIds: ['checkout'], field: 'timeoutMs', where: 'Checkout', label: 'Payment timeout', initial: 300, min: 100, max: 1000, step: 50, unit: 'ms' },
+    { kind: 'number', id: 'retries', nodeIds: ['checkout'], field: 'maxRetries', where: 'Checkout', label: 'Retries per request', initial: 3, min: 0, max: 5, step: 1 },
+    { kind: 'number', id: 'backoff', nodeIds: ['checkout'], field: 'backoffMs', where: 'Checkout', label: 'Backoff before a retry', initial: 50, min: 0, max: 1000, step: 50, unit: 'ms' },
+    { kind: 'number', id: 'budget', nodeIds: ['checkout'], field: 'retryBudgetPct', where: 'Checkout', label: 'Retry budget (retries allowed per 100 requests)', initial: 100, min: 5, max: 100, step: 5 },
+  ],
+  goal: { minSuccessPct: 99.5, maxP99Ms: 700, fromMs: 30_000, untilMs: 60_000, text: 'Within 12 seconds of the provider recovering, 99.5% of checkouts succeed, with p99 latency under 700ms.' },
+  hints: [
+    'Customers start 100 checkouts a second. How many calls a second does the Payments API receive?',
+    'A timed-out call is not cancelled. The Payments API still does the work, and nobody uses the answer.',
+    'Without retries you lose 2% of checkouts on a normal day. You need a limit that allows a few retries but not a flood of them.',
+  ],
+  debrief: {
+    cause: 'While payments were slow, calls timed out and each checkout made up to 4 attempts. That is about 400 calls a second for a service that can handle 250. When the provider recovered, the queue was so long that every call still timed out, which caused more retries. The system stayed down because of its own traffic. This is called a metastable failure.',
+    fix: 'Keep the retries, but limit them as a share of all traffic. With a 10% or 20% budget, the 2% of random failures still get a second chance. In an outage the extra load stays at 10% or 20% instead of 300%, so the queue drains.',
+    traps: [
+      { tried: 'No retries', result: 'Checkout recovers, but the normal 2% of failures now reach customers.' },
+      { tried: 'A longer backoff', result: 'The same number of retries arrive, only later. The Payments API is still overloaded.' },
+      { tried: 'One retry with no budget', result: 'This is up to 200 calls a second, just under the limit. The queue drains too slowly to meet the goal.' },
+    ],
+    reading: { title: 'Metastable Failures in Distributed Systems, HotOS 2021', url: 'https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf' },
+  },
+}

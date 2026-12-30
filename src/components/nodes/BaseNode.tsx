@@ -1,8 +1,9 @@
 import { Handle, Position } from '@xyflow/react'
 import type { ReactNode } from 'react'
 import { cn } from '../../utils/cn'
-import type { NodeStatus, ValidationError } from '../../types'
+import type { NodeStatus, NodeMetrics, ValidationError } from '../../types'
 import { useSimulationStore } from '../../stores/simulationStore'
+import { useDrillStore } from '../../stores/drillStore'
 
 interface BaseNodeProps {
   id: string
@@ -38,8 +39,10 @@ export function BaseNode({
   hasSource = true,
   showBothHandles = false,
 }: BaseNodeProps) {
+  const inDrill = useDrillStore(s => s.drill !== null)
   const simStatus = useSimulationStore(s => s.status)
   const metrics = useSimulationStore(s => s.metrics.get(id))
+  const liveStatus = simStatus === 'running' && metrics ? statusFrom(metrics) : status
   const inspectTrace = useSimulationStore(s => s.inspectTrace)
   const inspectIdx = useSimulationStore(s => s.inspectStepIndex)
 
@@ -54,13 +57,13 @@ export function BaseNode({
   return (
     <div
       className={cn(
-        'relative min-w-[140px] rounded-xl border backdrop-blur-sm transition-all duration-200 cursor-pointer select-none',
-        'bg-white/[0.04] border-white/10',
+        'relative min-w-[140px] rounded-xl border transition-all duration-200 cursor-pointer select-none',
+        'bg-[#17181c] border-white/15',
         selected && 'ring-2 ring-white/30',
         isInspectHighlighted && 'ring-2 ring-violet-400 shadow-[0_0_16px_rgba(139,92,246,0.4)]',
         hasError && 'border-red-500/50',
-        status === 'active' && 'node-active',
-        status === 'error' && 'node-error',
+        liveStatus === 'saturated' && 'border-orange-400/60',
+        liveStatus === 'error' && 'border-red-400/60',
       )}
       style={{
         // @ts-expect-error CSS custom property
@@ -74,10 +77,10 @@ export function BaseNode({
       />
 
       {/* Validation badge */}
-      {(hasError || hasWarning) && (
+      {(hasError || (hasWarning && !inDrill)) && (
         <div
           className={cn(
-            'absolute -top-2 -right-2 w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center z-10',
+            'absolute -top-2 -right-2 w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center z-10',
             hasError ? 'bg-red-500 text-white' : 'bg-yellow-400 text-black'
           )}
         >
@@ -94,15 +97,14 @@ export function BaseNode({
           >
             <span style={{ color: accentColor }}>{icon}</span>
           </div>
-          <span className="text-[11px] font-semibold text-white/80 truncate max-w-[90px]">
+          <span className="text-[11px] font-semibold text-white/80 truncate max-w-[120px]">
             {label}
           </span>
           {/* Status dot */}
           <div
             className={cn(
               'w-2 h-2 rounded-full ml-auto flex-shrink-0 transition-colors',
-              statusColors[status],
-              status === 'active' && 'animate-pulse'
+              statusColors[liveStatus]
             )}
           />
         </div>
@@ -114,9 +116,10 @@ export function BaseNode({
         {simStatus !== 'idle' && simStatus !== 'inspecting' && metrics && (
           <div className="mt-2 pt-2 border-t border-white/10 grid grid-cols-2 gap-x-2 gap-y-0.5">
             <MetricItem label="RPS" value={metrics.throughput} />
-            <MetricItem label="ERR" value={`${metrics.errorRate.toFixed(1)}%`} />
+            <MetricItem label="ERR" value={`${metrics.errorRate.toFixed(0)}%`} />
             <MetricItem label="P99" value={`${metrics.p99Latency}ms`} />
-            <MetricItem label="Q" value={metrics.queueDepth} />
+            {metrics.capacity > 0 && <MetricItem label="WAIT" value={metrics.queueDepth} />}
+            {metrics.capacity > 0 && <MetricItem label="BUSY" value={`${metrics.busy}/${metrics.capacity}`} />}
           </div>
         )}
       </div>
@@ -140,10 +143,16 @@ export function BaseNode({
   )
 }
 
+function statusFrom(metrics: NodeMetrics): NodeStatus {
+  if (metrics.queueDepth > 0 && metrics.busy >= metrics.capacity) return 'saturated'
+  if (metrics.errorRate > 5) return 'error'
+  return metrics.throughput > 0 ? 'active' : 'idle'
+}
+
 function MetricItem({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="flex gap-1 items-baseline">
-      <span className="text-[9px] text-white/40 font-mono uppercase">{label}</span>
+      <span className="text-[10px] text-white/55 font-mono uppercase">{label}</span>
       <span className="text-[10px] text-white/70 font-mono">{value}</span>
     </div>
   )

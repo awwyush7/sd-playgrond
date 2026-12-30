@@ -33,7 +33,7 @@ export function ConfigPanel() {
             <polyline points="9 22 9 12 15 12 15 22" />
           </svg>
         </div>
-        <p className="text-[10px] text-white/20 font-mono leading-relaxed">
+        <p className="text-[10px] text-white/55 font-mono leading-relaxed">
           Click a node to configure it<br />or tap Learn to explore concepts
         </p>
       </div>
@@ -46,13 +46,13 @@ export function ConfigPanel() {
       {/* ── Node header ─────────────────────────────────────────────── */}
       <div className="px-3 py-2.5 border-b border-white/[0.06] flex-shrink-0">
         <div className="flex items-center justify-between mb-1">
-          <span className="text-[9px] text-white/25 uppercase tracking-widest font-mono">
+          <span className="text-[10px] text-white/55 uppercase tracking-widest font-mono">
             {node.data.nodeType.replace('-', ' ')}
           </span>
           {!isActive && (
             <button
               onClick={() => removeNode(node.id)}
-              className="text-[9px] text-white/20 hover:text-red-400/80 transition-colors font-mono"
+              className="text-[10px] text-white/55 hover:text-red-400/80 transition-colors font-mono"
             >
               Delete
             </button>
@@ -82,9 +82,9 @@ export function ConfigPanel() {
       <div className="flex-1 overflow-y-auto px-3 py-3">
         {tab === 'config' ? (
           <>
-            {isActive ? (
-              <p className="text-[10px] text-white/25 font-mono text-center py-6">
-                Stop the simulation to edit config
+            {simStatus === 'inspecting' ? (
+              <p className="text-[10px] text-white/55 font-mono text-center py-6">
+                Leave Inspect to edit the settings
               </p>
             ) : (
               <>
@@ -114,12 +114,12 @@ export function ConfigPanel() {
                   err.type === 'error'
                     ? 'text-red-400/75'
                     : isHint
-                      ? 'text-amber-400/50'
+                      ? 'text-amber-300/80'
                       : 'text-yellow-400/65'
                 }`}
               >
                 <span className="flex-shrink-0 mt-px">
-                  {err.type === 'error' ? '✗' : isHint ? '💡' : '⚠'}
+                  {err.type === 'error' ? '✗' : isHint ? 'i' : '!'}
                 </span>
                 <span className="leading-relaxed">{err.message}</span>
               </div>
@@ -138,7 +138,7 @@ function TabBtn({ active, onClick, children }: { active: boolean; onClick: () =>
       className={`flex-1 py-2 text-[11px] font-medium transition-all duration-150 ${
         active
           ? 'text-white/80 border-b-2 border-white/40 -mb-px'
-          : 'text-white/30 hover:text-white/55 border-b-2 border-transparent -mb-px'
+          : 'text-white/55 hover:text-white/55 border-b-2 border-transparent -mb-px'
       }`}
     >
       {children}

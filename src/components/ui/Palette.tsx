@@ -98,7 +98,7 @@ export function Palette() {
 
   return (
     <div className="p-3 space-y-1.5">
-      <p className="text-[10px] text-white/30 uppercase tracking-widest font-mono px-1 mb-2">
+      <p className="text-[10px] text-white/55 uppercase tracking-widest font-mono px-1 mb-2">
         Components
       </p>
       {PALETTE_ITEMS.map(item => (
@@ -116,7 +116,7 @@ export function Palette() {
           </div>
           <div className="min-w-0">
             <p className="text-xs text-white/70 font-medium leading-tight">{item.label}</p>
-            <p className="text-[10px] text-white/30 leading-tight truncate">{item.description}</p>
+            <p className="text-[10px] text-white/55 leading-tight truncate">{item.description}</p>
           </div>
         </div>
       ))}

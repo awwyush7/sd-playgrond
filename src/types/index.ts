@@ -64,6 +64,12 @@ export interface ServiceConfig {
   nodeType: 'service'
   latencyMs: number
   errorRate: number
+  // Optional so graphs shared before these fields existed keep loading (see SERVICE_DEFAULTS)
+  workers?: number         // requests handled at once; a worker is held while it waits on a dependency
+  timeoutMs?: number       // how long to wait for a dependency before giving up on the attempt
+  maxRetries?: number      // extra attempts after the first one fails
+  backoffMs?: number       // base wait before a retry; doubles each time, with jitter
+  retryBudgetPct?: number  // retries allowed as a % of first attempts; 100 or more = no limit
 }
 
 export interface CacheConfig {
@@ -102,6 +108,16 @@ export type AppEdge = Edge
 
 // ─── Simulation Types ────────────────────────────────────────────────────────
 
+// A dot on the canvas. Only a sample of the simulated requests is drawn.
+export interface AnimatedPacket {
+  id: number
+  nodeId: string          // where it is heading, or where it failed
+  edgeId: string | null
+  startedAt: number       // wall-clock ms
+  transitMs: number
+  kind: 'request' | 'retry' | 'failure'
+}
+
 export interface HopRecord {
   nodeId: string
   edgeId: string | null
@@ -127,11 +143,28 @@ export interface Packet {
 }
 
 export interface NodeMetrics {
-  throughput: number
-  errorRate: number
-  p99Latency: number
-  queueDepth: number
-  totalRequests: number
+  throughput: number   // requests finished per second
+  errorRate: number    // % of finished requests that failed
+  p99Latency: number   // includes time spent queueing and waiting on dependencies
+  queueDepth: number   // requests waiting for a worker or connection
+  busy: number         // workers or connections in use
+  capacity: number     // workers or connections available; 0 = not limited
+}
+
+// One second of end-to-end results, as the client sees them
+export interface HistoryPoint {
+  second: number
+  succeeded: number
+  failed: number
+  p99Latency: number | null  // null when nothing succeeded in that second
+}
+
+// A temporary fault injected by a drill
+export interface Disturbance {
+  nodeId: string
+  fromMs: number
+  untilMs: number
+  latencyFactor: number
 }
 
 export interface TraceStep {

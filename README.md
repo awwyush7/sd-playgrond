@@ -1,8 +1,20 @@
 # SD Playground
 
-A visual, interactive simulator for distributed systems. Wire up nodes, configure routing rules, hit **Run**, and watch HTTP requests animate through your architecture in real time.
+A simulator for distributed systems, with failure drills. A drill opens a system that is already failing. You find the cause, change the settings, and the simulation decides if your fix works. You can also build your own system on the canvas.
 
 Built for engineers and learners who want to build intuition about how distributed systems behave — not just read about them.
+
+---
+
+## Failure drills
+
+| Drill | Level | Link |
+|---|---|---|
+| The query is fast, the page is slow | Warm-up | `?drill=slow-orders` |
+| One request in three | Medium | `?drill=one-in-three` |
+| It recovered, but we did not | Hard | `?drill=still-down` |
+
+A drill is one file in `src/drills/`. "Test this fix" replays the whole incident three times with different traffic, and all three runs must meet the goal. `drills.test.ts` checks that each drill starts broken, that the fixes pass, and that the fixes the debrief calls wrong really fail. Add those cases for every new drill.
 
 ---
 
@@ -10,7 +22,7 @@ Built for engineers and learners who want to build intuition about how distribut
 
 - **Drag-and-drop canvas** — place Clients, API Gateways, Load Balancers, Services, Caches, and Databases
 - **Live packet animation** — dots travel the edges at configurable speed, colored by outcome (green = success, red = error, orange = dropped)
-- **Per-node metrics** — RPS, error rate, P99 latency, and queue depth update in real time via a token-bucket simulation engine
+- **Per-node metrics** — RPS, error rate, P99 latency, queue length and busy workers or connections
 - **Routing rules** — configure path-prefix rules on gateways; watch unmatched requests drop
 - **Multi-route clients** — each client sends multiple request types (method + path + RPS) independently
 - **Inspect mode** — step through a single request hop-by-hop, seeing every routing decision
@@ -54,6 +66,7 @@ npm run dev
 Open [http://localhost:5173](http://localhost:5173).
 
 ```bash
+npm test        # engine and drill tests
 npm run build   # production build → dist/
 npm run preview # preview the production build locally
 ```
@@ -62,14 +75,17 @@ npm run preview # preview the production build locally
 
 ## How the simulation works
 
-The engine runs a 100ms tick loop:
+`src/simulation/engine.ts` is a discrete-event simulation. It runs on simulated time with a seeded random generator, so the same graph and seed always give the same result.
 
-1. **GENERATE** — each client route accumulates `rps / 10` credits per tick (token bucket); emits `floor(credits)` packets and carries the fractional remainder. Gives stable, exact RPS with no variance.
-2. **ADVANCE** — in-flight packets move along their edge. Progress uses wall-clock time (`(now - startTime) / transitMs`) for smooth 60fps animation independent of tick rate.
-3. **ROUTE** — when a packet arrives at a node, the router runs: gateway matches path-prefix rules, load balancer round-robins, cache probabilistically hits or misses, service applies latency + error rate.
-4. **PRUNE** — terminal packets (completed / dropped / failed) are removed after 2 seconds.
+- **Traffic** arrives at random (Poisson), so requests bunch up as they do in production.
+- **Services** have a fixed number of workers. A worker is held for the whole request, including the wait on its dependency.
+- **Databases** have a connection pool. Queries beyond it wait in line. Connections past `maxThroughput` only make each query slower.
+- **Timeouts** stop the caller from waiting, but the work it asked for still runs.
+- **Retries** use exponential backoff with jitter, and can be limited by a retry budget.
 
-Packets generated in a tick are skipped during that same tick's ADVANCE phase to prevent same-tick double-advancement.
+What it does not model yet: network delay, circuit breakers, cache contents (the hit rate is a fixed number), and services that call more than one dependency.
+
+The dots on the canvas are a sample of the simulated requests. The numbers count all of them.
 
 ---
 
@@ -83,9 +99,10 @@ src/
     ui/           # Toolbar, Palette, ConfigPanel, MetricsBar, PacketOverlay, SimObserver, …
   data/
     learnContent.ts   # Per-node educational content (Learn tab)
+  drills/         # One file per drill, plus the code that judges a fix
   simulation/
-    engine.ts     # Tick loop — GENERATE → ADVANCE → PRUNE
-    router.ts     # Per-node routing logic
+    engine.ts     # Discrete-event simulation
+    router.ts     # Per-node routing logic for Inspect mode
     validator.ts  # Graph validation + architectural hints
     inspector.ts  # Inspect mode trace builder
   stores/

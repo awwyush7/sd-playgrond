@@ -51,7 +51,7 @@ export function GatewayPanel({ nodeId }: { nodeId: string }) {
         {availableTargets.length > 0 && cfg.rules.length === 0 && (
           <div className="rounded-lg border border-red-500/25 bg-red-500/5 p-2.5 space-y-1">
             <p className="text-[10px] text-red-400/80 font-semibold">No routing rules</p>
-            <p className="text-[10px] text-white/40 leading-relaxed">Every incoming request will be dropped. Add at least one rule to forward traffic.</p>
+            <p className="text-[10px] text-white/55 leading-relaxed">Every incoming request will be dropped. Add at least one rule to forward traffic.</p>
           </div>
         )}
 
@@ -84,7 +84,7 @@ export function GatewayPanel({ nodeId }: { nodeId: string }) {
 
                   <button
                     onClick={() => removeRule(rule.id)}
-                    className="text-white/30 hover:text-red-400 transition-colors text-xs flex-shrink-0"
+                    className="text-white/55 hover:text-red-400 transition-colors text-xs flex-shrink-0"
                     title="Remove rule"
                   >
                     ✕
@@ -92,7 +92,7 @@ export function GatewayPanel({ nodeId }: { nodeId: string }) {
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[9px] text-white/30 font-mono flex-shrink-0">→</span>
+                  <span className="text-[10px] text-white/55 font-mono flex-shrink-0">→</span>
                   <select
                     value={rule.targetNodeId}
                     onChange={e => updateRule(rule.id, { targetNodeId: e.target.value })}
@@ -118,7 +118,7 @@ export function GatewayPanel({ nodeId }: { nodeId: string }) {
         <button
           onClick={addRule}
           disabled={availableTargets.length === 0}
-          className="w-full mt-1 py-1.5 rounded-lg border border-dashed border-white/20 text-[10px] text-white/40 hover:border-violet-400/40 hover:text-violet-400 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+          className="w-full mt-1 py-1.5 rounded-lg border border-dashed border-white/20 text-[10px] text-white/55 hover:border-violet-400/40 hover:text-violet-400 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
         >
           + Add Rule
         </button>

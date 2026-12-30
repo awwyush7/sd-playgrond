@@ -33,12 +33,12 @@ export class ErrorBoundary extends Component<Props, State> {
           </div>
           <div>
             <p className="text-[15px] font-semibold text-white/80 mb-1">Something went wrong</p>
-            <p className="text-[11px] text-white/35 font-mono leading-relaxed">
+            <p className="text-[11px] text-white/55 font-mono leading-relaxed">
               The simulation encountered an unexpected error. This is usually caused by a malformed shared graph URL.
             </p>
           </div>
           {this.state.message && (
-            <p className="text-[9px] text-red-400/50 font-mono bg-red-500/5 border border-red-500/10 rounded-lg px-3 py-2 w-full text-left break-all">
+            <p className="text-[10px] text-red-400/50 font-mono bg-red-500/5 border border-red-500/10 rounded-lg px-3 py-2 w-full text-left break-all">
               {this.state.message}
             </p>
           )}

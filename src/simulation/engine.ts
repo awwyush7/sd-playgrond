@@ -1,287 +1,389 @@
-import { nanoid } from 'nanoid'
 import type {
-  AppNode,
-  AppEdge,
-  Packet,
-  NodeMetrics,
-  ClientConfig,
-  ServiceConfig,
+  AppNode, AppEdge, HttpMethod, NodeMetrics, HistoryPoint, Disturbance,
+  ClientConfig, GatewayConfig, LoadBalancerConfig, ServiceConfig, CacheConfig, DatabaseConfig,
 } from '../types'
-import { routeRequest, resetRouterState } from './router'
+import { createRandom, exponential } from './random'
+import { EventQueue } from './eventQueue'
 
-interface GraphSnapshot {
+/*
+ * Discrete-event simulation of synchronous request/response calls.
+ *
+ * It runs on simulated time and never reads the clock, so the same graph and seed always give the
+ * same result. The canvas advances it in small steps; a drill verdict runs a whole minute at once.
+ *
+ * What is modelled:
+ *  - Clients send Poisson traffic. Real arrivals bunch up, which is why a system needs headroom.
+ *  - A service has a fixed number of workers. A worker is held for the whole request, including the
+ *    wait on its dependency, so a slow dependency can use up every worker.
+ *  - A database has a connection pool. Queries beyond it wait in line. maxThroughput is a ceiling:
+ *    connections past that point only make each query slower.
+ *  - When a caller times out it stops waiting, but the work it asked for still runs. This wasted
+ *    work is what keeps a retry storm alive.
+ */
+
+export const SERVICE_DEFAULTS = {
+  workers: 200, timeoutMs: 5000, maxRetries: 0, backoffMs: 100, retryBudgetPct: 100,
+}
+
+const CLIENT_TIMEOUT_MS = 10_000
+const ROUTER_LATENCY_MS = 1
+const SERVICE_QUEUE_LIMIT = 1000
+const DATABASE_QUEUE_LIMIT = 20_000
+const METRICS_WINDOW_MS = 2000
+const RETRY_BUDGET_BURST = 10
+
+interface Call {
+  method: HttpMethod
+  path: string
+  arrivedAt: number
+  settled: boolean                 // the caller already has an answer or has given up
+  onDone: (ok: boolean) => void
+}
+
+interface NodeState {
+  busy: number
+  queue: Call[]
+  queueHead: number
+  finished: Array<{ at: number; latency: number; ok: boolean }>
+  nextTarget: number               // round-robin position
+  outstanding: Map<string, number> // open requests per target, for least-connections
+  retryTokens: number
+}
+
+export interface RequestResult { startedAt: number; latency: number; ok: boolean }
+
+export interface Hop { edgeId: string; targetNodeId: string; isRetry: boolean }
+
+interface SimulationOptions {
   nodes: AppNode[]
   edges: AppEdge[]
+  seed?: number
+  disturbances?: Disturbance[]
+  onHop?: (hop: Hop) => void
+  onNodeFailure?: (nodeId: string) => void
+  onResult?: (result: RequestResult) => void
 }
 
-const TICK_MS = 100
-const PRUNE_AGE_MS = 2000
-const METRICS_WINDOW_MS = 1000
-
-const _inFlight = new Map<string, number>()
-
-function addInFlight(nodeId: string) {
-  _inFlight.set(nodeId, (_inFlight.get(nodeId) ?? 0) + 1)
-}
-function removeInFlight(nodeId: string) {
-  _inFlight.set(nodeId, Math.max(0, (_inFlight.get(nodeId) ?? 0) - 1))
+export interface Simulation {
+  readonly now: number
+  succeeded: number
+  failed: number
+  setGraph: (nodes: AppNode[], edges: AppEdge[]) => void
+  advanceTo: (timeMs: number) => void
+  metrics: () => Map<string, NodeMetrics>
+  history: () => HistoryPoint[]
 }
 
-// speedMultiplier > 1 → slower animation (easier to follow); < 1 → faster
-function getTransitMs(node: AppNode, speedMultiplier = 1.0): number {
-  const base = (() => {
-    switch (node.data.nodeType) {
-      case 'service':
-        return Math.max(300, (node.data.config as ServiceConfig).latencyMs * 3)
-      case 'database': return 500
-      case 'cache': return 250
+export function percentile(values: number[], fraction: number): number {
+  if (values.length === 0) return 0
+  const sorted = [...values].sort((a, b) => a - b)
+  return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)]
+}
+
+export function createSimulation(options: SimulationOptions): Simulation {
+  const random = createRandom(options.seed ?? 1)
+  const events = new EventQueue()
+  const states = new Map<string, NodeState>()
+  const arrivals = new Map<string, { rps: number }>()
+  const seconds = new Map<number, { latencies: number[]; failed: number }>()
+
+  let now = 0
+  let nodes = new Map<string, AppNode>()
+  let outgoing = new Map<string, AppEdge[]>()
+
+  function after(delay: number, run: () => void) { events.push(now + delay, run) }
+
+  function stateOf(nodeId: string): NodeState {
+    let state = states.get(nodeId)
+    if (!state) {
+      state = {
+        busy: 0, queue: [], queueHead: 0, finished: [], nextTarget: 0,
+        outstanding: new Map(), retryTokens: RETRY_BUDGET_BURST,
+      }
+      states.set(nodeId, state)
+    }
+    return state
+  }
+
+  // Service time varies around its mean: half fixed, half exponential.
+  function duration(mean: number): number { return mean * 0.5 + exponential(random, mean * 0.5) }
+
+  function latencyFactor(nodeId: string): number {
+    let factor = 1
+    for (const d of options.disturbances ?? []) {
+      if (d.nodeId === nodeId && now >= d.fromMs && now < d.untilMs) factor *= d.latencyFactor
+    }
+    return factor
+  }
+
+  function capacityOf(node: AppNode): number {
+    const cfg = node.data.config
+    if (cfg.nodeType === 'service') return Math.max(1, cfg.workers ?? SERVICE_DEFAULTS.workers)
+    if (cfg.nodeType === 'database') return Math.max(1, cfg.connectionPoolSize)
+    return 0
+  }
+
+  // ── Calls between nodes ──────────────────────────────────────────────────
+
+  function send(edge: AppEdge, from: Pick<Call, 'method' | 'path'>, timeoutMs: number, isRetry: boolean, onDone: (ok: boolean) => void) {
+    options.onHop?.({ edgeId: edge.id, targetNodeId: edge.target, isRetry })
+    const call: Call = {
+      method: from.method, path: from.path, arrivedAt: now, settled: false,
+      onDone: ok => {
+        if (call.settled) return
+        call.settled = true
+        onDone(ok)
+      },
+    }
+    if (timeoutMs !== Infinity) after(timeoutMs, () => call.onDone(false))
+    arrive(edge.target, call)
+  }
+
+  function arrive(nodeId: string, call: Call) {
+    const node = nodes.get(nodeId)
+    if (!node) return call.onDone(false)
+    const cfg = node.data.config
+
+    switch (cfg.nodeType) {
+      case 'client':
+        return complete(nodeId, call, false)
       case 'gateway':
-      case 'load-balancer': return 200
-      default: return 300
-    }
-  })()
-  return Math.round(base * speedMultiplier)
-}
-
-export function createSimulationTick(
-  getGraph: () => GraphSnapshot,
-  onPacketsUpdate: (packets: Map<string, Packet>) => void,
-  onMetricsUpdate: (metrics: Map<string, NodeMetrics>) => void,
-  onCountersUpdate: (completed: number, dropped: number) => void,
-  getSimSpeed: () => number = () => 1.0,
-): () => void {
-  resetRouterState()
-  _inFlight.clear()
-
-  let packets: Map<string, Packet> = new Map()
-  const metrics: Map<string, NodeMetrics> = new Map()
-  // Stored as flat triplets: [timestamp, latencyMs, isError(0|1), ...]
-  const recentEvents: Map<string, number[]> = new Map()
-  // Token bucket: accumulated fractional credits per route (key = nodeId:routeId)
-  const routeCredits = new Map<string, number>()
-  let totalCompleted = 0
-  let totalDropped = 0
-
-  function getOrInitMetrics(nodeId: string): NodeMetrics {
-    if (!metrics.has(nodeId)) {
-      metrics.set(nodeId, { throughput: 0, errorRate: 0, p99Latency: 0, queueDepth: 0, totalRequests: 0 })
-    }
-    return metrics.get(nodeId)!
-  }
-
-  // Record any event at a node — used for EVERY node that touches a packet
-  function recordEvent(nodeId: string, latencyMs: number, isError: boolean) {
-    const now = Date.now()
-    if (!recentEvents.has(nodeId)) recentEvents.set(nodeId, [])
-    recentEvents.get(nodeId)!.push(now, latencyMs, isError ? 1 : 0)
-  }
-
-  function computeMetrics(nodeId: string, inFlightCount: number): NodeMetrics {
-    const m = getOrInitMetrics(nodeId)
-    const now = Date.now()
-    const raw = recentEvents.get(nodeId) ?? []
-    const recent: Array<[number, number, number]> = []
-    for (let i = 0; i < raw.length; i += 3) {
-      if (raw[i] > now - METRICS_WINDOW_MS) {
-        recent.push([raw[i], raw[i + 1], raw[i + 2]])
+        return after(ROUTER_LATENCY_MS, () => route(node, cfg, call))
+      case 'load-balancer':
+        return after(ROUTER_LATENCY_MS, () => balance(node, cfg, call))
+      case 'cache':
+        return lookUp(node, cfg, call)
+      case 'service':
+      case 'database': {
+        const state = stateOf(nodeId)
+        if (state.busy < capacityOf(node)) return start(node, call)
+        const limit = cfg.nodeType === 'service' ? SERVICE_QUEUE_LIMIT : DATABASE_QUEUE_LIMIT
+        if (state.queue.length - state.queueHead >= limit) return complete(nodeId, call, false)
+        state.queue.push(call)
       }
     }
-    recentEvents.set(nodeId, recent.flat())
+  }
 
-    const latencies = recent.filter(r => r[1] > 0).map(r => r[1]).sort((a, b) => a - b)
-    const errors = recent.filter(r => r[2] === 1).length
-    const p99 = latencies.length > 0 ? latencies[Math.floor(latencies.length * 0.99)] ?? latencies[latencies.length - 1] : 0
+  function complete(nodeId: string, call: Call, ok: boolean) {
+    stateOf(nodeId).finished.push({ at: now, latency: now - call.arrivedAt, ok })
+    if (!ok) options.onNodeFailure?.(nodeId)
+    call.onDone(ok)
+  }
 
-    return {
-      throughput: recent.length,
-      errorRate: recent.length > 0 ? (errors / recent.length) * 100 : 0,
-      p99Latency: p99,
-      queueDepth: inFlightCount,
-      totalRequests: m.totalRequests + recent.length - (m.throughput ?? 0),
+  function forward(nodeId: string, edge: AppEdge | undefined, call: Call) {
+    if (!edge) return complete(nodeId, call, false)
+    send(edge, call, Infinity, false, ok => complete(nodeId, call, ok))
+  }
+
+  function route(node: AppNode, cfg: GatewayConfig, call: Call) {
+    const rule = cfg.rules.find(r => r.method === call.method && call.path.startsWith(r.pathPrefix))
+    forward(node.id, outgoing.get(node.id)?.find(e => e.target === rule?.targetNodeId), call)
+  }
+
+  function balance(node: AppNode, cfg: LoadBalancerConfig, call: Call) {
+    const targets = outgoing.get(node.id) ?? []
+    if (targets.length === 0) return complete(node.id, call, false)
+    const state = stateOf(node.id)
+    const open = (edge: AppEdge) => state.outstanding.get(edge.target) ?? 0
+
+    // Least-connections also starts from the rotating position, so ties are shared evenly.
+    const first = state.nextTarget++ % targets.length
+    let edge = targets[first]
+    if (cfg.algorithm === 'least-connections') {
+      for (let i = 1; i < targets.length; i++) {
+        const candidate = targets[(first + i) % targets.length]
+        if (open(candidate) < open(edge)) edge = candidate
+      }
+    }
+
+    state.outstanding.set(edge.target, open(edge) + 1)
+    send(edge, call, Infinity, false, ok => {
+      state.outstanding.set(edge.target, open(edge) - 1)
+      complete(node.id, call, ok)
+    })
+  }
+
+  function lookUp(node: AppNode, cfg: CacheConfig, call: Call) {
+    const hit = random() < cfg.hitRate / 100
+    const next = outgoing.get(node.id)?.[0]
+    after(duration(hit ? cfg.hitLatencyMs : cfg.missLatencyMs), () => {
+      if (hit || !next) complete(node.id, call, true)
+      else forward(node.id, next, call)
+    })
+  }
+
+  // ── Nodes with limited capacity ──────────────────────────────────────────
+
+  function start(node: AppNode, call: Call) {
+    const state = stateOf(node.id)
+    state.busy++
+    const release = (ok: boolean) => {
+      state.busy--
+      complete(node.id, call, ok)
+      drain(node.id)
+    }
+
+    const cfg = node.data.config
+    if (cfg.nodeType === 'database') after(queryTime(node, cfg, state.busy), () => release(true))
+    else if (cfg.nodeType === 'service') serve(node, cfg, call, release)
+  }
+
+  function drain(nodeId: string) {
+    const node = nodes.get(nodeId)
+    if (!node) return
+    const state = stateOf(nodeId)
+    while (state.busy < capacityOf(node) && state.queueHead < state.queue.length) {
+      start(node, state.queue[state.queueHead++])
+    }
+    if (state.queueHead > 500) {
+      state.queue.splice(0, state.queueHead)
+      state.queueHead = 0
     }
   }
 
-  return function tick() {
-    const { nodes, edges } = getGraph()
-    if (nodes.length === 0) return
+  function queryTime(node: AppNode, cfg: DatabaseConfig, active: number): number {
+    const base = cfg.queryLatencyMs * latencyFactor(node.id)
+    return duration(Math.max(base, (active * 1000) / Math.max(1, cfg.maxThroughput)))
+  }
 
-    const now = Date.now()
-    const speed = getSimSpeed()
-    const nodeMap = new Map(nodes.map(n => [n.id, n]))
-    const nextPackets: Map<string, Packet> = new Map(packets)
-    const newThisTick = new Set<string>()
+  function serve(node: AppNode, cfg: ServiceConfig, call: Call, release: (ok: boolean) => void) {
+    after(duration(cfg.latencyMs * latencyFactor(node.id)), () => {
+      if (random() < cfg.errorRate / 100) return release(false)
+      const dependency = outgoing.get(node.id)?.[0]
+      if (!dependency) return release(true)
 
-    // 1. GENERATE packets from clients
-    for (const node of nodes) {
+      const state = stateOf(node.id)
+      const budget = cfg.retryBudgetPct ?? SERVICE_DEFAULTS.retryBudgetPct
+      state.retryTokens = Math.min(RETRY_BUDGET_BURST, state.retryTokens + budget / 100)
+
+      const attempt = (retry: number) => {
+        send(dependency, call, cfg.timeoutMs ?? SERVICE_DEFAULTS.timeoutMs, retry > 0, ok => {
+          if (ok) return release(true)
+          if (retry >= (cfg.maxRetries ?? SERVICE_DEFAULTS.maxRetries)) return release(false)
+          if (budget < 100) {
+            if (state.retryTokens < 1) return release(false)
+            state.retryTokens--
+          }
+          const wait = (cfg.backoffMs ?? SERVICE_DEFAULTS.backoffMs) * 2 ** retry
+          after(wait * (0.5 + random() * 0.5), () => attempt(retry + 1))
+        })
+      }
+      attempt(0)
+    })
+  }
+
+  // ── Traffic ──────────────────────────────────────────────────────────────
+
+  function scheduleTraffic() {
+    const live = new Set<string>()
+    for (const node of nodes.values()) {
       if (node.data.nodeType !== 'client') continue
-      const cfg = node.data.config as ClientConfig
-      if (!cfg.routes || cfg.routes.length === 0) continue
-
-      // Token bucket: each route accumulates credits at route.rps/10 per tick,
-      // emitting exactly floor(credits) packets and carrying the fractional remainder.
-      // This gives stable exact RPS with no Bernoulli variance.
-      for (const route of cfg.routes) {
-        const key = `${node.id}:${route.id}`
-        const credits = (routeCredits.get(key) ?? 0) + route.rps / 10
-        const count = Math.floor(credits)
-        routeCredits.set(key, credits - count)  // carry fractional remainder
-        if (count === 0) continue
-
-        for (let i = 0; i < count; i++) {
-          const packet: Packet = {
-            id: nanoid(8),
-            sourceNodeId: node.id,
-            currentNodeId: node.id,
-            currentEdgeId: null,
-            progress: 0,
-            transitMs: 0,
-            transitStartTime: now,
-            status: 'pending',
-            method: route.method,
-            path: route.path,
-            startTime: now,
-            completedAt: null,
-            hops: [],
-          }
-
-          const result = routeRequest(packet, node, edges, nodes)
-          if (result.outcome === 'forwarded') {
-            const targetNode = nodeMap.get(result.targetNodeId)
-            const tMs = targetNode ? getTransitMs(targetNode, speed) : 300
-            packet.currentEdgeId = result.edgeId
-            packet.currentNodeId = result.targetNodeId
-            packet.status = 'in-flight'
-            packet.progress = 0
-            packet.transitMs = tMs
-            packet.transitStartTime = now
-            addInFlight(result.targetNodeId)
-            recordEvent(node.id, 0, false)
-          } else {
-            packet.status = 'dropped'
-            packet.completedAt = now
-            totalDropped++
-            recordEvent(node.id, 0, true)
-          }
-          newThisTick.add(packet.id)
-          nextPackets.set(packet.id, packet)
-        }
+      for (const entry of (node.data.config as ClientConfig).routes ?? []) {
+        const key = `${node.id}:${entry.id}`
+        live.add(key)
+        if (arrivals.get(key)?.rps === entry.rps) continue
+        const stream = { rps: entry.rps }
+        arrivals.set(key, stream)
+        scheduleNext(key, stream, node.id, entry.id)
       }
     }
-
-    // 2. ADVANCE in-flight packets (skip packets generated this same tick)
-    for (const [id, packet] of nextPackets) {
-      if (newThisTick.has(id)) continue
-      if (packet.status !== 'in-flight') continue
-
-      const destNode = nodeMap.get(packet.currentNodeId)
-      if (!destNode) {
-        nextPackets.set(id, { ...packet, status: 'dropped', completedAt: now })
-        totalDropped++
-        continue
-      }
-
-      const transitMs = packet.transitMs || getTransitMs(destNode, speed)
-      const newProgress = packet.progress + TICK_MS / transitMs
-
-      if (newProgress >= 1.0) {
-        removeInFlight(packet.currentNodeId)
-        const result = routeRequest(packet, destNode, edges, nodes)
-
-        // ── Record throughput for EVERY node that handles a packet ──
-        // Uses the actual processing latency from the router result (not transit animation time)
-        const isErr = result.outcome === 'error'
-        const isDropped = result.outcome === 'dropped'
-        if (!isDropped) {
-          recordEvent(destNode.id, result.latencyMs, isErr)
-        }
-
-        const hopRecord = {
-          nodeId: destNode.id,
-          edgeId: packet.currentEdgeId,
-          decision: 'decision' in result ? result.decision : ('reason' in result ? result.reason : ''),
-          latencyMs: result.latencyMs,
-          timestamp: now,
-        }
-
-        const base = {
-          ...packet,
-          progress: 0,
-          hops: [...packet.hops, hopRecord],
-        }
-
-        switch (result.outcome) {
-          case 'forwarded': {
-            const tNode = nodeMap.get(result.targetNodeId)
-            const tMs = tNode ? getTransitMs(tNode, speed) : 300
-            addInFlight(result.targetNodeId)
-            nextPackets.set(id, {
-              ...base,
-              currentEdgeId: result.edgeId,
-              currentNodeId: result.targetNodeId,
-              status: 'in-flight',
-              transitMs: tMs,
-              transitStartTime: now,
-            })
-            break
-          }
-
-          case 'cache-miss': {
-            const tNode = nodeMap.get(result.nextNodeId)
-            const tMs = tNode ? getTransitMs(tNode, speed) : 300
-            addInFlight(result.nextNodeId)
-            nextPackets.set(id, {
-              ...base,
-              currentEdgeId: result.edgeId,
-              currentNodeId: result.nextNodeId,
-              status: 'in-flight',
-              transitMs: tMs,
-              transitStartTime: now,
-            })
-            break
-          }
-
-          case 'processed':
-          case 'cache-hit':
-            nextPackets.set(id, { ...base, status: 'completed', completedAt: now, currentEdgeId: null })
-            totalCompleted++
-            break
-
-          case 'error':
-            nextPackets.set(id, { ...base, status: 'failed', completedAt: now, currentEdgeId: null })
-            totalDropped++
-            break
-
-          case 'dropped':
-            nextPackets.set(id, { ...base, status: 'dropped', completedAt: now, currentEdgeId: null })
-            totalDropped++
-            break
-        }
-      } else {
-        nextPackets.set(id, { ...packet, progress: newProgress })
-      }
-    }
-
-    // 3. PRUNE old terminal packets
-    for (const [id, packet] of nextPackets) {
-      if (packet.completedAt !== null && now - packet.completedAt > PRUNE_AGE_MS && packet.status !== 'in-flight') {
-        nextPackets.delete(id)
-      }
-    }
-
-    packets = nextPackets
-
-    // 4. METRICS (per node)
-    const updatedMetrics: Map<string, NodeMetrics> = new Map()
-    for (const node of nodes) {
-      const inFlightCount = Array.from(nextPackets.values()).filter(
-        p => p.currentNodeId === node.id && p.status === 'in-flight'
-      ).length
-      updatedMetrics.set(node.id, computeMetrics(node.id, inFlightCount))
-    }
-
-    // 5. COMMIT
-    onPacketsUpdate(new Map(nextPackets))
-    onMetricsUpdate(updatedMetrics)
-    onCountersUpdate(totalCompleted, totalDropped)
+    for (const key of arrivals.keys()) if (!live.has(key)) arrivals.delete(key)
   }
+
+  function scheduleNext(key: string, stream: { rps: number }, clientId: string, routeId: string) {
+    if (stream.rps <= 0) return
+    after(exponential(random, 1000 / stream.rps), () => {
+      if (arrivals.get(key) !== stream) return  // the rate changed; a newer stream took over
+      emit(clientId, routeId)
+      scheduleNext(key, stream, clientId, routeId)
+    })
+  }
+
+  function emit(clientId: string, routeId: string) {
+    const entry = (nodes.get(clientId)?.data.config as ClientConfig | undefined)?.routes.find(r => r.id === routeId)
+    if (!entry) return
+    const startedAt = now
+    const settle = (ok: boolean) => {
+      const latency = now - startedAt
+      stateOf(clientId).finished.push({ at: now, latency, ok })
+      if (ok) sim.succeeded++
+      else sim.failed++
+      const second = Math.floor(now / 1000)
+      const bucket = seconds.get(second) ?? { latencies: [], failed: 0 }
+      seconds.set(second, bucket)
+      if (ok) bucket.latencies.push(latency)
+      else bucket.failed++
+      options.onResult?.({ startedAt, latency, ok })
+    }
+    const edge = outgoing.get(clientId)?.[0]
+    if (!edge) return settle(false)
+    send(edge, entry, CLIENT_TIMEOUT_MS, false, settle)
+  }
+
+  // ── Public surface ───────────────────────────────────────────────────────
+
+  const sim: Simulation = {
+    get now() { return now },
+    succeeded: 0,
+    failed: 0,
+
+    setGraph(nextNodes, nextEdges) {
+      nodes = new Map(nextNodes.map(n => [n.id, n]))
+      outgoing = new Map()
+      for (const edge of nextEdges) {
+        const list = outgoing.get(edge.source)
+        if (list) list.push(edge)
+        else outgoing.set(edge.source, [edge])
+      }
+      scheduleTraffic()
+      for (const id of nodes.keys()) drain(id)  // a larger pool takes effect at once
+    },
+
+    advanceTo(timeMs) {
+      while (events.peekTime() <= timeMs) {
+        const event = events.pop()!
+        now = event.at
+        event.run()
+      }
+      now = Math.max(now, timeMs)
+    },
+
+    metrics() {
+      const result = new Map<string, NodeMetrics>()
+      const since = now - METRICS_WINDOW_MS
+      for (const node of nodes.values()) {
+        const state = stateOf(node.id)
+        state.finished = state.finished.filter(f => f.at > since)
+        const count = state.finished.length
+        result.set(node.id, {
+          throughput: Math.round(count / (Math.min(METRICS_WINDOW_MS, Math.max(now, 1)) / 1000)),
+          errorRate: count > 0 ? (state.finished.filter(f => !f.ok).length / count) * 100 : 0,
+          p99Latency: Math.round(percentile(state.finished.map(f => f.latency), 0.99)),
+          queueDepth: state.queue.length - state.queueHead,
+          busy: state.busy,
+          capacity: capacityOf(node),
+        })
+      }
+      return result
+    },
+
+    history() {
+      const points: HistoryPoint[] = []
+      const current = Math.floor(now / 1000)  // still filling, so not reported yet
+      for (const second of seconds.keys()) if (second < current - 60) seconds.delete(second)
+      for (let second = Math.max(0, current - 60); second < current; second++) {
+        const bucket = seconds.get(second)
+        points.push({
+          second,
+          succeeded: bucket?.latencies.length ?? 0,
+          failed: bucket?.failed ?? 0,
+          p99Latency: bucket && bucket.latencies.length > 0 ? percentile(bucket.latencies, 0.99) : null,
+        })
+      }
+      return points
+    },
+  }
+
+  sim.setGraph(options.nodes, options.edges)
+  return sim
 }

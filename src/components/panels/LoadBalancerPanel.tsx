@@ -31,7 +31,7 @@ export function LoadBalancerPanel({ nodeId }: { nodeId: string }) {
               className={`flex-1 py-1.5 rounded-lg border text-[10px] font-mono transition-colors ${
                 cfg.algorithm === algo
                   ? 'border-orange-400/50 bg-orange-400/10 text-orange-300'
-                  : 'border-white/10 text-white/40 hover:border-white/20 hover:text-white/60'
+                  : 'border-white/10 text-white/55 hover:border-white/20 hover:text-white/60'
               }`}
             >
               {algo === 'round-robin' ? 'Round Robin' : 'Least Conn'}

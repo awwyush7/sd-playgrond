@@ -36,7 +36,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'cache-effect',
     name: 'Cache Effect',
-    description: 'Same load with a cache layer — DB queue drops from 50+ to near zero',
+    description: 'Same load with a cache in front, and the DB queue stays near zero',
     badge: 'Scenario',
   },
 ]

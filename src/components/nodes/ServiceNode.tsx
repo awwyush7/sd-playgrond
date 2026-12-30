@@ -27,11 +27,11 @@ export function ServiceNode({ id, data, selected }: NodeProps<AppNode>) {
     >
       <div className="mt-1 flex flex-col gap-0.5">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-white/40 font-mono">Latency</span>
+          <span className="text-[10px] text-white/55 font-mono">Latency</span>
           <span className="text-[10px] text-white/70 font-mono">{cfg.latencyMs}ms</span>
         </div>
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-white/40 font-mono">Err Rate</span>
+          <span className="text-[10px] text-white/55 font-mono">Err Rate</span>
           <span className={`text-[10px] font-mono ${cfg.errorRate > 0 ? 'text-red-400/80' : 'text-white/70'}`}>
             {cfg.errorRate}%
           </span>

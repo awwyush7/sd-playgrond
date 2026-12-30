@@ -45,9 +45,9 @@ export function InspectPanel() {
       <div className="flex items-center gap-4 px-4 py-3">
         {/* Step counter */}
         <div className="flex-shrink-0">
-          <p className="text-[10px] text-white/30 font-mono uppercase">Step</p>
+          <p className="text-[10px] text-white/55 font-mono uppercase">Step</p>
           <p className="text-sm font-bold text-white/80 font-mono">
-            {stepIndex + 1} <span className="text-white/30">/ {trace.length}</span>
+            {stepIndex + 1} <span className="text-white/55">/ {trace.length}</span>
           </p>
         </div>
 
@@ -55,7 +55,7 @@ export function InspectPanel() {
 
         {/* Current node */}
         <div className="flex-shrink-0">
-          <p className="text-[10px] text-white/30 font-mono uppercase">Node</p>
+          <p className="text-[10px] text-white/55 font-mono uppercase">Node</p>
           <p className="text-xs font-semibold text-white/80 max-w-[120px] truncate">
             {node?.data.label ?? step.nodeId}
           </p>
@@ -65,7 +65,7 @@ export function InspectPanel() {
 
         {/* Decision */}
         <div className="flex-1 min-w-0">
-          <p className="text-[10px] text-white/30 font-mono uppercase">Decision</p>
+          <p className="text-[10px] text-white/55 font-mono uppercase">Decision</p>
           <p className="text-[11px] text-white/70 font-mono truncate">{step.decision}</p>
         </div>
 
@@ -73,10 +73,10 @@ export function InspectPanel() {
 
         {/* Latency */}
         <div className="flex-shrink-0 text-right">
-          <p className="text-[10px] text-white/30 font-mono uppercase">Latency</p>
+          <p className="text-[10px] text-white/55 font-mono uppercase">Latency</p>
           <p className="text-xs font-mono text-white/70">
             +{step.latencyMs}ms
-            <span className="text-white/30 ml-1">({step.cumulativeLatencyMs}ms total)</span>
+            <span className="text-white/55 ml-1">({step.cumulativeLatencyMs}ms total)</span>
           </p>
         </div>
 
@@ -97,7 +97,7 @@ export function InspectPanel() {
           <NavButton onClick={nextStep} disabled={isLast || isFinal}>→</NavButton>
           <button
             onClick={exitInspect}
-            className="px-2.5 py-1 rounded-lg text-[10px] font-mono text-white/40 hover:text-white/70 hover:bg-white/5 transition-colors ml-1"
+            className="px-2.5 py-1 rounded-lg text-[10px] font-mono text-white/55 hover:text-white/70 hover:bg-white/5 transition-colors ml-1"
           >
             Exit
           </button>
@@ -134,7 +134,7 @@ function NavButton({ onClick, disabled, children }: {
     <button
       onClick={onClick}
       disabled={disabled}
-      className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-mono border border-white/10 text-white/50 hover:text-white/90 hover:border-white/30 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+      className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-mono border border-white/10 text-white/65 hover:text-white/90 hover:border-white/30 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
     >
       {children}
     </button>

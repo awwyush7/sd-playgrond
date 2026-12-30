@@ -1,5 +1,6 @@
 import { useGraphStore } from '../../stores/graphStore'
 import type { ServiceConfig } from '../../types'
+import { SERVICE_DEFAULTS } from '../../simulation/engine'
 import { Field, NumberInput } from './ClientPanel'
 
 export function ServicePanel({ nodeId }: { nodeId: string }) {
@@ -12,6 +13,8 @@ export function ServicePanel({ nodeId }: { nodeId: string }) {
   function update(patch: Partial<ServiceConfig>) {
     updateNodeConfig(nodeId, { ...cfg, ...patch })
   }
+
+  const settings = { ...SERVICE_DEFAULTS, ...cfg }
 
   return (
     <div className="space-y-3">
@@ -36,6 +39,22 @@ export function ServicePanel({ nodeId }: { nodeId: string }) {
             {cfg.errorRate}% of requests will fail
           </p>
         )}
+      </Field>
+
+      <Field label="Workers (requests at once)">
+        <NumberInput defaultValue={settings.workers} min={1} max={5000} onCommit={v => update({ workers: v })} />
+      </Field>
+      <Field label="Dependency Timeout (ms)">
+        <NumberInput defaultValue={settings.timeoutMs} min={10} max={60000} onCommit={v => update({ timeoutMs: v })} />
+      </Field>
+      <Field label="Retries">
+        <NumberInput defaultValue={settings.maxRetries} min={0} max={10} onCommit={v => update({ maxRetries: v })} />
+      </Field>
+      <Field label="Retry Backoff (ms)">
+        <NumberInput defaultValue={settings.backoffMs} min={0} max={10000} onCommit={v => update({ backoffMs: v })} />
+      </Field>
+      <Field label="Retry Budget (% of requests)">
+        <NumberInput defaultValue={settings.retryBudgetPct} min={0} max={100} onCommit={v => update({ retryBudgetPct: v })} />
       </Field>
     </div>
   )
