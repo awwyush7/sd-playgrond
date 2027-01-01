@@ -96,8 +96,9 @@ npm run preview # preview the production build locally
 - **Queues** have a limit. Requests beyond it are refused at once.
 - **Caches** either have a fixed hit rate, or keep real entries per key that expire. Requests that miss together can be merged into one.
 - **Keys** decide which shard a request goes to, and one key can be made hotter than the others.
+- **Links** can have a network delay. It is paid on the way there and again on the way back, and it counts against the caller's timeout.
 
-What it does not model yet: network delay, and services that call more than one dependency.
+What it does not model yet: services that call more than one dependency.
 
 The dots on the canvas are a sample of the simulated requests. The numbers count all of them.
 
