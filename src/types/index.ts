@@ -27,7 +27,9 @@ export type TraceOutcome =
   | 'dropped'
   | 'error'
 
-export type LBAlgorithm = 'round-robin' | 'least-connections'
+export type LBAlgorithm = 'round-robin' | 'least-connections' | 'key-hash'
+
+export type BreakerState = 'closed' | 'open' | 'half-open'
 
 // ─── Node Configs (discriminated by nodeType) ────────────────────────────────
 
@@ -43,6 +45,8 @@ export interface RouteEntry {
   method: HttpMethod
   path: string
   rps: number  // requests per second for this specific route
+  keys?: number        // how many different items the requests ask for; 1 if not set
+  hotKeyPct?: number   // % of requests that all ask for the same item, on top of its normal share
 }
 
 export interface ClientConfig {
@@ -58,6 +62,7 @@ export interface GatewayConfig {
 export interface LoadBalancerConfig {
   nodeType: 'load-balancer'
   algorithm: LBAlgorithm
+  copiesPerKey?: number  // key-hash only: how many targets hold a copy of each key
 }
 
 export interface ServiceConfig {
@@ -70,6 +75,10 @@ export interface ServiceConfig {
   maxRetries?: number      // extra attempts after the first one fails
   backoffMs?: number       // base wait before a retry; doubles each time, with jitter
   retryBudgetPct?: number  // retries allowed as a % of first attempts; 100 or more = no limit
+  queueLimit?: number      // requests that may wait for a worker; the rest are refused at once
+  breakerPct?: number      // stop calling the dependency when this % of recent calls failed; 0 = no breaker
+  breakerCooldownMs?: number  // how long the breaker stays open before it lets one trial call through
+  onDependencyFailure?: 'error' | 'fallback'  // fallback = answer without the dependency
 }
 
 export interface CacheConfig {
@@ -77,6 +86,8 @@ export interface CacheConfig {
   hitRate: number
   hitLatencyMs: number
   missLatencyMs: number
+  ttlMs?: number               // when set, entries are stored and expire, and hitRate is not used
+  coalesce?: 'off' | 'on'      // on = only one request per key goes to the database, the others wait for it
 }
 
 export interface DatabaseConfig {
@@ -149,6 +160,8 @@ export interface NodeMetrics {
   queueDepth: number   // requests waiting for a worker or connection
   busy: number         // workers or connections in use
   capacity: number     // workers or connections available; 0 = not limited
+  hitRate?: number     // caches: % of lookups in the window that were hits
+  breaker?: BreakerState  // services that have a circuit breaker
 }
 
 // One second of end-to-end results, as the client sees them
@@ -165,6 +178,7 @@ export interface Disturbance {
   fromMs: number
   untilMs: number
   latencyFactor: number
+  lostPct?: number   // % of calls to this node that never get an answer
 }
 
 export interface TraceStep {

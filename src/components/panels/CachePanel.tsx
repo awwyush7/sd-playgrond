@@ -1,6 +1,6 @@
 import { useGraphStore } from '../../stores/graphStore'
 import type { CacheConfig } from '../../types'
-import { Field, NumberInput } from './ClientPanel'
+import { Field, NumberInput, Select } from './fields'
 
 export function CachePanel({ nodeId }: { nodeId: string }) {
   const node = useGraphStore(s => s.nodes.find(n => n.id === nodeId))
@@ -15,40 +15,37 @@ export function CachePanel({ nodeId }: { nodeId: string }) {
 
   return (
     <div className="space-y-3">
-      <Field label="Cache Hit Rate (%)">
-        <NumberInput
-          defaultValue={cfg.hitRate}
-          min={0}
-          max={100}
-          onCommit={v => update({ hitRate: Math.min(100, Math.max(0, v)) })}
+      <Field label="How it works">
+        <Select
+          value={cfg.ttlMs ? 'ttl' : 'rate'} onChange={v => update({ ttlMs: v === 'ttl' ? 10_000 : undefined })}
+          options={[{ value: 'rate', label: 'Fixed hit rate' }, { value: 'ttl', label: 'Entries that expire' }]}
         />
-        <div className="flex items-center gap-2 mt-1">
-          <div className="h-1.5 flex-1 rounded-full bg-white/10 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-emerald-400/60 transition-all"
-              style={{ width: `${cfg.hitRate}%` }}
+      </Field>
+
+      {cfg.ttlMs ? (
+        <>
+          <Field label="Keep an entry for (ms)">
+            <NumberInput defaultValue={cfg.ttlMs} min={100} max={600000} onCommit={v => update({ ttlMs: v })} />
+          </Field>
+          <Field label="When many requests miss at once">
+            <Select
+              value={cfg.coalesce ?? 'off'} onChange={v => update({ coalesce: v })}
+              options={[{ value: 'off', label: 'Send all of them on' }, { value: 'on', label: 'Send one, the others wait' }]}
             />
-          </div>
-          <span className="text-[10px] text-white/55 font-mono w-8">{cfg.hitRate}%</span>
-        </div>
-      </Field>
+          </Field>
+          <p className="text-[12px] text-ink-3 leading-relaxed">How many different items are requested is a setting of the client.</p>
+        </>
+      ) : (
+        <Field label="Hit rate (%)">
+          <NumberInput decimals defaultValue={cfg.hitRate} min={0} max={100} onCommit={v => update({ hitRate: v })} />
+        </Field>
+      )}
 
-      <Field label="Hit Latency (ms)">
-        <NumberInput
-          defaultValue={cfg.hitLatencyMs}
-          min={1}
-          max={1000}
-          onCommit={v => update({ hitLatencyMs: v })}
-        />
+      <Field label="Time for a hit (ms)">
+        <NumberInput defaultValue={cfg.hitLatencyMs} min={1} max={1000} onCommit={v => update({ hitLatencyMs: v })} />
       </Field>
-
-      <Field label="Miss Latency (ms)">
-        <NumberInput
-          defaultValue={cfg.missLatencyMs}
-          min={1}
-          max={1000}
-          onCommit={v => update({ missLatencyMs: v })}
-        />
+      <Field label="Time for a miss (ms)">
+        <NumberInput defaultValue={cfg.missLatencyMs} min={1} max={1000} onCommit={v => update({ missLatencyMs: v })} />
       </Field>
     </div>
   )

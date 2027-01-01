@@ -1,6 +1,6 @@
 import { useGraphStore } from '../../stores/graphStore'
-import type { LoadBalancerConfig, LBAlgorithm } from '../../types'
-import { Field } from './ClientPanel'
+import type { LoadBalancerConfig } from '../../types'
+import { Field, NumberInput, Select } from './fields'
 
 export function LoadBalancerPanel({ nodeId }: { nodeId: string }) {
   const node = useGraphStore(s => s.nodes.find(n => n.id === nodeId))
@@ -16,46 +16,29 @@ export function LoadBalancerPanel({ nodeId }: { nodeId: string }) {
     .map(e => nodes.find(n => n.id === e.target))
     .filter(Boolean)
 
-  function updateAlgorithm(algorithm: LBAlgorithm) {
-    updateNodeConfig(nodeId, { ...cfg, algorithm })
-  }
-
   return (
     <div className="space-y-3">
       <Field label="Algorithm">
-        <div className="flex gap-2">
-          {(['round-robin', 'least-connections'] as LBAlgorithm[]).map(algo => (
-            <button
-              key={algo}
-              onClick={() => updateAlgorithm(algo)}
-              className={`flex-1 py-1.5 rounded-lg border text-[10px] font-mono transition-colors ${
-                cfg.algorithm === algo
-                  ? 'border-orange-400/50 bg-orange-400/10 text-orange-300'
-                  : 'border-white/10 text-white/55 hover:border-white/20 hover:text-white/60'
-              }`}
-            >
-              {algo === 'round-robin' ? 'Round Robin' : 'Least Conn'}
-            </button>
-          ))}
-        </div>
+        <Select
+          value={cfg.algorithm} onChange={algorithm => updateNodeConfig(nodeId, { ...cfg, algorithm })}
+          options={[
+            { value: 'round-robin', label: 'Round robin' },
+            { value: 'least-connections', label: 'Least connections' },
+            { value: 'key-hash', label: 'By key (sharding)' },
+          ]}
+        />
       </Field>
+      {cfg.algorithm === 'key-hash' && (
+        <Field label="Targets that hold each key">
+          <NumberInput defaultValue={cfg.copiesPerKey ?? 1} min={1} max={20} onCommit={v => updateNodeConfig(nodeId, { ...cfg, copiesPerKey: v })} />
+        </Field>
+      )}
 
-      <Field label={`Target Services (${targets.length})`}>
-        {targets.length === 0 ? (
-          <p className="text-[10px] text-yellow-400/60 font-mono">
-            Connect to services to balance across
-          </p>
-        ) : (
-          <div className="space-y-1">
-            {targets.map(t => t && (
-              <div key={t.id} className="flex items-center gap-2 px-2 py-1 rounded bg-white/[0.03] border border-white/10">
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-400/60" />
-                <span className="text-[10px] text-white/60 font-mono">{t.data.label}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </Field>
+      <p className="text-[13px] leading-relaxed text-ink-2">
+        {targets.length === 0
+          ? 'Connect it to the nodes that should share the traffic.'
+          : `Shares the traffic between ${targets.map(t => t!.data.label).join(', ')}.`}
+      </p>
     </div>
   )
 }

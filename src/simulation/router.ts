@@ -101,6 +101,8 @@ export function routeRequest(
         const idx = (_rrCounters.get(node.id) ?? 0) % outgoing.length
         selectedEdge = outgoing[idx]
         _rrCounters.set(node.id, idx + 1)
+      } else if (cfg.algorithm === 'key-hash') {
+        selectedEdge = outgoing[0]  // inspect follows the most popular key, which lives on the first target
       } else {
         // least-connections
         let minConns = Infinity
@@ -154,6 +156,14 @@ export function routeRequest(
 
     case 'cache': {
       const cfg = node.data.config as CacheConfig
+      if (cfg.ttlMs) {
+        const next = outgoing[0]
+        if (!next) return { outcome: 'processed', latencyMs: cfg.missLatencyMs, decision: 'Not stored yet, and there is no database behind the cache' }
+        return {
+          outcome: 'cache-miss', nextNodeId: next.target, edgeId: next.id, latencyMs: cfg.missLatencyMs,
+          decision: `Cache MISS. The first request finds nothing. Its answer is then kept for ${cfg.ttlMs / 1000}s`,
+        }
+      }
       const rand = deterministic ? seededRandom(++_seedCounter) : Math.random()
       const isHit = rand < cfg.hitRate / 100
 

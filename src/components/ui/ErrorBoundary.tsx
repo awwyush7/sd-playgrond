@@ -1,55 +1,59 @@
 import { Component, type ReactNode } from 'react'
+import { PageLoadError } from '../../app/lazyPage'
+import { REPO_URL } from '../../data/site'
+import { solid } from '../layout/buttons'
+import { writeDraft } from '../../stores/savedStore'
 
 interface Props { children: ReactNode }
-interface State { hasError: boolean; message: string }
+interface State { error: unknown }
+
+const primary = `${solid} text-[15px] px-5 py-3`
 
 export class ErrorBoundary extends Component<Props, State> {
-  state: State = { hasError: false, message: '' }
+  state: State = { error: null }
 
-  static getDerivedStateFromError(err: unknown): State {
-    const message = err instanceof Error ? err.message : String(err)
-    return { hasError: true, message }
-  }
-
-  handleReset() {
-    // Clear any bad URL param, then reload
-    const url = new URL(window.location.href)
-    url.searchParams.delete('g')
-    window.location.replace(url.toString())
+  static getDerivedStateFromError(error: unknown): State {
+    return { error: error ?? new Error('Unknown error') }
   }
 
   render() {
-    if (!this.state.hasError) return this.props.children
-
+    const { error } = this.state
+    if (error === null) return this.props.children
     return (
-      <div className="min-h-screen bg-[#080810] flex items-center justify-center">
-        <div className="max-w-sm w-full mx-4 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-8 flex flex-col items-center gap-5 text-center">
-          <div className="w-12 h-12 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#EF4444" strokeWidth="2">
-              <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-              <line x1="12" y1="9" x2="12" y2="13" />
-              <line x1="12" y1="17" x2="12.01" y2="17" />
-            </svg>
-          </div>
-          <div>
-            <p className="text-[15px] font-semibold text-white/80 mb-1">Something went wrong</p>
-            <p className="text-[11px] text-white/55 font-mono leading-relaxed">
-              The simulation encountered an unexpected error. This is usually caused by a malformed shared graph URL.
-            </p>
-          </div>
-          {this.state.message && (
-            <p className="text-[10px] text-red-400/50 font-mono bg-red-500/5 border border-red-500/10 rounded-lg px-3 py-2 w-full text-left break-all">
-              {this.state.message}
-            </p>
-          )}
-          <button
-            onClick={() => this.handleReset()}
-            className="px-4 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.08] text-[12px] text-white/65 font-medium transition-colors"
-          >
-            Reset &amp; Start Fresh
-          </button>
+      <main className="min-h-dvh grid place-items-center px-5">
+        <div className="max-w-[460px] text-[15px] leading-relaxed text-ink-2">
+          {error instanceof PageLoadError ? <NotLoaded /> : <Crashed message={error instanceof Error ? error.message : String(error)} />}
         </div>
-      </div>
+      </main>
     )
   }
+}
+
+function NotLoaded() {
+  return (
+    <>
+      <h1 className="display text-[30px] leading-tight text-ink">This page could not be loaded</h1>
+      <p className="mt-3">Check your connection and try again. Your progress, your saved systems and your canvas are safe.</p>
+      <button onClick={() => window.location.reload()} className={`${primary} mt-6`}>Try again</button>
+    </>
+  )
+}
+
+function Crashed({ message }: { message: string }) {
+  // If the canvas itself causes the crash, loading the page again is not enough
+  const clearCanvas = () => {
+    writeDraft(null)
+    window.location.replace('/')
+  }
+  return (
+    <>
+      <h1 className="display text-[30px] leading-tight text-ink">This page stopped working</h1>
+      <p className="mt-3">That is a bug in SD Playground, and not something you did. Your progress and saved systems are safe.</p>
+      <p className="text-[13px] font-mono text-ink-3 mt-4 break-words">{message}</p>
+      <button onClick={() => window.location.reload()} className={`${primary} mt-6`}>Load the page again</button>
+      <p className="mt-6 text-[14px]">
+        If it happens again, <button onClick={clearCanvas} className="text-ink underline underline-offset-4">clear the canvas in the builder</button>, and please <a href={`${REPO_URL}/issues`} target="_blank" rel="noreferrer" className="text-ink underline underline-offset-4">report it</a>.
+      </p>
+    </>
+  )
 }

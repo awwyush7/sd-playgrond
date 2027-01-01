@@ -1,6 +1,6 @@
 import type {
   AppNode, AppEdge, HttpMethod, NodeMetrics, HistoryPoint, Disturbance,
-  ClientConfig, GatewayConfig, LoadBalancerConfig, ServiceConfig, CacheConfig, DatabaseConfig,
+  BreakerState, RouteEntry, ClientConfig, GatewayConfig, LoadBalancerConfig, ServiceConfig, CacheConfig, DatabaseConfig,
 } from '../types'
 import { createRandom, exponential } from './random'
 import { EventQueue } from './eventQueue'
@@ -19,25 +19,39 @@ import { EventQueue } from './eventQueue'
  *    connections past that point only make each query slower.
  *  - When a caller times out it stops waiting, but the work it asked for still runs. This wasted
  *    work is what keeps a retry storm alive.
+ *  - A circuit breaker watches the last calls to a dependency. When too many fail it opens, and calls
+ *    fail at once without being sent. After a cooldown it lets one trial call through.
+ *  - A cache with a TTL stores real entries per key. While an entry is missing, every request for it
+ *    goes to the database, unless the cache merges them into one.
+ *  - A request can carry a key. Key-hash routing always sends the same key to the same targets.
  */
 
 export const SERVICE_DEFAULTS = {
   workers: 200, timeoutMs: 5000, maxRetries: 0, backoffMs: 100, retryBudgetPct: 100,
+  queueLimit: 1000, breakerPct: 0, breakerCooldownMs: 5000,
 }
 
 const CLIENT_TIMEOUT_MS = 10_000
 const ROUTER_LATENCY_MS = 1
-const SERVICE_QUEUE_LIMIT = 1000
 const DATABASE_QUEUE_LIMIT = 20_000
 const METRICS_WINDOW_MS = 2000
 const RETRY_BUDGET_BURST = 10
+const BREAKER_WINDOW = 20  // the breaker judges the last 20 calls
 
 interface Call {
   method: HttpMethod
   path: string
+  key: number                      // which item the request asks for
   arrivedAt: number
   settled: boolean                 // the caller already has an answer or has given up
   onDone: (ok: boolean) => void
+}
+
+interface Breaker {
+  state: BreakerState
+  recent: boolean[]   // results of the last calls, oldest first
+  openUntil: number
+  era: number         // goes up on every change of state, so late answers from before it are ignored
 }
 
 interface NodeState {
@@ -48,6 +62,10 @@ interface NodeState {
   nextTarget: number               // round-robin position
   outstanding: Map<string, number> // open requests per target, for least-connections
   retryTokens: number
+  breaker: Breaker
+  entries: Map<number, number>     // cached key -> time it expires
+  loading: Map<number, Call[]>     // key -> requests waiting for the one call that is fetching it
+  lookups: Array<{ at: number; hit: boolean }>
 }
 
 export interface RequestResult { startedAt: number; latency: number; ok: boolean }
@@ -69,7 +87,8 @@ export interface Simulation {
   succeeded: number
   failed: number
   setGraph: (nodes: AppNode[], edges: AppEdge[]) => void
-  advanceTo: (timeMs: number) => void
+  // Returns false when it stopped early because the limit on events was reached
+  advanceTo: (timeMs: number, maxEvents?: number) => boolean
   metrics: () => Map<string, NodeMetrics>
   history: () => HistoryPoint[]
 }
@@ -99,6 +118,8 @@ export function createSimulation(options: SimulationOptions): Simulation {
       state = {
         busy: 0, queue: [], queueHead: 0, finished: [], nextTarget: 0,
         outstanding: new Map(), retryTokens: RETRY_BUDGET_BURST,
+        breaker: { state: 'closed', recent: [], openUntil: 0, era: 0 },
+        entries: new Map(), loading: new Map(), lookups: [],
       }
       states.set(nodeId, state)
     }
@@ -116,6 +137,12 @@ export function createSimulation(options: SimulationOptions): Simulation {
     return factor
   }
 
+  // Uses a random number only when a fault that loses calls is active, so other graphs replay unchanged
+  function isLost(nodeId: string): boolean {
+    return (options.disturbances ?? []).some(d =>
+      d.nodeId === nodeId && d.lostPct !== undefined && now >= d.fromMs && now < d.untilMs && random() < d.lostPct / 100)
+  }
+
   function capacityOf(node: AppNode): number {
     const cfg = node.data.config
     if (cfg.nodeType === 'service') return Math.max(1, cfg.workers ?? SERVICE_DEFAULTS.workers)
@@ -125,10 +152,10 @@ export function createSimulation(options: SimulationOptions): Simulation {
 
   // ── Calls between nodes ──────────────────────────────────────────────────
 
-  function send(edge: AppEdge, from: Pick<Call, 'method' | 'path'>, timeoutMs: number, isRetry: boolean, onDone: (ok: boolean) => void) {
+  function send(edge: AppEdge, from: Pick<Call, 'method' | 'path' | 'key'>, timeoutMs: number, isRetry: boolean, onDone: (ok: boolean) => void) {
     options.onHop?.({ edgeId: edge.id, targetNodeId: edge.target, isRetry })
     const call: Call = {
-      method: from.method, path: from.path, arrivedAt: now, settled: false,
+      method: from.method, path: from.path, key: from.key, arrivedAt: now, settled: false,
       onDone: ok => {
         if (call.settled) return
         call.settled = true
@@ -136,6 +163,11 @@ export function createSimulation(options: SimulationOptions): Simulation {
       },
     }
     if (timeoutMs !== Infinity) after(timeoutMs, () => call.onDone(false))
+    if (isLost(edge.target)) {
+      // A caller without a timeout of its own notices a dead connection in the end
+      if (timeoutMs === Infinity) after(CLIENT_TIMEOUT_MS, () => call.onDone(false))
+      return
+    }
     arrive(edge.target, call)
   }
 
@@ -157,7 +189,7 @@ export function createSimulation(options: SimulationOptions): Simulation {
       case 'database': {
         const state = stateOf(nodeId)
         if (state.busy < capacityOf(node)) return start(node, call)
-        const limit = cfg.nodeType === 'service' ? SERVICE_QUEUE_LIMIT : DATABASE_QUEUE_LIMIT
+        const limit = cfg.nodeType === 'service' ? cfg.queueLimit ?? SERVICE_DEFAULTS.queueLimit : DATABASE_QUEUE_LIMIT
         if (state.queue.length - state.queueHead >= limit) return complete(nodeId, call, false)
         state.queue.push(call)
       }
@@ -187,13 +219,17 @@ export function createSimulation(options: SimulationOptions): Simulation {
     const open = (edge: AppEdge) => state.outstanding.get(edge.target) ?? 0
 
     // Least-connections also starts from the rotating position, so ties are shared evenly.
-    const first = state.nextTarget++ % targets.length
+    const turn = state.nextTarget++
+    const first = turn % targets.length
     let edge = targets[first]
     if (cfg.algorithm === 'least-connections') {
       for (let i = 1; i < targets.length; i++) {
         const candidate = targets[(first + i) % targets.length]
         if (open(candidate) < open(edge)) edge = candidate
       }
+    } else if (cfg.algorithm === 'key-hash') {
+      const copies = Math.max(1, Math.min(targets.length, Math.floor(cfg.copiesPerKey ?? 1)))
+      edge = targets[(call.key + (turn % copies)) % targets.length]
     }
 
     state.outstanding.set(edge.target, open(edge) + 1)
@@ -204,12 +240,86 @@ export function createSimulation(options: SimulationOptions): Simulation {
   }
 
   function lookUp(node: AppNode, cfg: CacheConfig, call: Call) {
+    if (cfg.ttlMs) return lookUpEntry(node, cfg, cfg.ttlMs, call)
     const hit = random() < cfg.hitRate / 100
     const next = outgoing.get(node.id)?.[0]
     after(duration(hit ? cfg.hitLatencyMs : cfg.missLatencyMs), () => {
       if (hit || !next) complete(node.id, call, true)
       else forward(node.id, next, call)
     })
+  }
+
+  function lookUpEntry(node: AppNode, cfg: CacheConfig, ttlMs: number, call: Call) {
+    const state = stateOf(node.id)
+    const hit = (state.entries.get(call.key) ?? -1) > now
+    const next = outgoing.get(node.id)?.[0]
+    state.lookups.push({ at: now, hit })
+    if (hit) return after(duration(cfg.hitLatencyMs), () => complete(node.id, call, true))
+    // An entry that is still fresh keeps its expiry, even if a slower query for it finishes later
+    const store = () => { if ((state.entries.get(call.key) ?? -1) <= now) state.entries.set(call.key, now + ttlMs) }
+    if (!next) {
+      return after(duration(cfg.missLatencyMs), () => {
+        store()
+        complete(node.id, call, true)
+      })
+    }
+
+    const merge = cfg.coalesce === 'on'
+    const waiting = state.loading.get(call.key)
+    if (merge && waiting) {
+      waiting.push(call)
+      return
+    }
+    if (merge) state.loading.set(call.key, [])
+    after(duration(cfg.missLatencyMs), () => {
+      // The limit is needed when requests are merged: one lost answer would block the key for good
+      send(next, call, merge ? CLIENT_TIMEOUT_MS : Infinity, false, ok => {
+        if (ok) store()
+        complete(node.id, call, ok)
+        if (!merge) return
+        const waiters = state.loading.get(call.key) ?? []
+        state.loading.delete(call.key)
+        for (const waiter of waiters) complete(node.id, waiter, ok)
+      })
+    })
+  }
+
+  // ── Circuit breaker ──────────────────────────────────────────────────────
+
+  function moveBreaker(breaker: Breaker, state: BreakerState) {
+    breaker.state = state
+    breaker.recent = []
+    breaker.era++
+  }
+
+  // Returns null when the call must not be sent, or else the function that reports its result
+  function askBreaker(nodeId: string, cfg: ServiceConfig): ((ok: boolean) => void) | null {
+    const limit = cfg.breakerPct ?? SERVICE_DEFAULTS.breakerPct
+    if (limit <= 0) return () => {}
+    const { breaker } = stateOf(nodeId)
+    if (breaker.state === 'half-open') return null  // the trial call is still out
+    if (breaker.state === 'open') {
+      if (now < breaker.openUntil) return null
+      moveBreaker(breaker, 'half-open')
+    }
+
+    const { era } = breaker
+    const open = () => {
+      moveBreaker(breaker, 'open')
+      breaker.openUntil = now + (cfg.breakerCooldownMs ?? SERVICE_DEFAULTS.breakerCooldownMs)
+    }
+    return ok => {
+      if (breaker.era !== era) return
+      if (breaker.state === 'half-open') {
+        if (ok) moveBreaker(breaker, 'closed')
+        else open()
+        return
+      }
+      breaker.recent.push(ok)
+      if (breaker.recent.length > BREAKER_WINDOW) breaker.recent.shift()
+      if (breaker.recent.length < BREAKER_WINDOW) return
+      if (breaker.recent.filter(r => !r).length >= (limit / 100) * BREAKER_WINDOW) open()
+    }
   }
 
   // ── Nodes with limited capacity ──────────────────────────────────────────
@@ -256,12 +366,17 @@ export function createSimulation(options: SimulationOptions): Simulation {
       const budget = cfg.retryBudgetPct ?? SERVICE_DEFAULTS.retryBudgetPct
       state.retryTokens = Math.min(RETRY_BUDGET_BURST, state.retryTokens + budget / 100)
 
+      const giveUp = () => release(cfg.onDependencyFailure === 'fallback')
+
       const attempt = (retry: number) => {
+        const report = askBreaker(node.id, cfg)
+        if (!report) return giveUp()
         send(dependency, call, cfg.timeoutMs ?? SERVICE_DEFAULTS.timeoutMs, retry > 0, ok => {
+          report(ok)
           if (ok) return release(true)
-          if (retry >= (cfg.maxRetries ?? SERVICE_DEFAULTS.maxRetries)) return release(false)
+          if (retry >= (cfg.maxRetries ?? SERVICE_DEFAULTS.maxRetries)) return giveUp()
           if (budget < 100) {
-            if (state.retryTokens < 1) return release(false)
+            if (state.retryTokens < 1) return giveUp()
             state.retryTokens--
           }
           const wait = (cfg.backoffMs ?? SERVICE_DEFAULTS.backoffMs) * 2 ** retry
@@ -317,7 +432,15 @@ export function createSimulation(options: SimulationOptions): Simulation {
     }
     const edge = outgoing.get(clientId)?.[0]
     if (!edge) return settle(false)
-    send(edge, entry, CLIENT_TIMEOUT_MS, false, settle)
+    send(edge, { method: entry.method, path: entry.path, key: pickKey(entry) }, CLIENT_TIMEOUT_MS, false, settle)
+  }
+
+  // Key 0 is the hot one. Traffic without keys never draws a random number here.
+  function pickKey(entry: RouteEntry): number {
+    const keys = entry.keys ?? 1
+    if (keys <= 1) return 0
+    if (random() < (entry.hotKeyPct ?? 0) / 100) return 0
+    return Math.floor(random() * keys)
   }
 
   // ── Public surface ───────────────────────────────────────────────────────
@@ -339,13 +462,15 @@ export function createSimulation(options: SimulationOptions): Simulation {
       for (const id of nodes.keys()) drain(id)  // a larger pool takes effect at once
     },
 
-    advanceTo(timeMs) {
-      while (events.peekTime() <= timeMs) {
+    advanceTo(timeMs, maxEvents = Infinity) {
+      for (let count = 0; events.peekTime() <= timeMs; count++) {
+        if (count >= maxEvents) return false
         const event = events.pop()!
         now = event.at
         event.run()
       }
       now = Math.max(now, timeMs)
+      return true
     },
 
     metrics() {
@@ -355,6 +480,8 @@ export function createSimulation(options: SimulationOptions): Simulation {
         const state = stateOf(node.id)
         state.finished = state.finished.filter(f => f.at > since)
         const count = state.finished.length
+        const cfg = node.data.config
+        state.lookups = state.lookups.filter(l => l.at > since)
         result.set(node.id, {
           throughput: Math.round(count / (Math.min(METRICS_WINDOW_MS, Math.max(now, 1)) / 1000)),
           errorRate: count > 0 ? (state.finished.filter(f => !f.ok).length / count) * 100 : 0,
@@ -362,6 +489,9 @@ export function createSimulation(options: SimulationOptions): Simulation {
           queueDepth: state.queue.length - state.queueHead,
           busy: state.busy,
           capacity: capacityOf(node),
+          ...(cfg.nodeType === 'cache' && cfg.ttlMs && state.lookups.length > 0
+            && { hitRate: (100 * state.lookups.filter(l => l.hit).length) / state.lookups.length }),
+          ...(cfg.nodeType === 'service' && (cfg.breakerPct ?? 0) > 0 && { breaker: state.breaker.state }),
         })
       }
       return result

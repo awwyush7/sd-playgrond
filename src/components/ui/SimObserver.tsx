@@ -31,11 +31,15 @@ export function SimObserver() {
   const succeeded = useSimulationStore(s => s.succeededCount)
   const nodes = useGraphStore(s => s.nodes)
 
-  const observation = status === 'running' ? observe(nodes, metrics, succeeded, failed) : null
+  const tooMuch = useSimulationStore(s => s.tooMuch)
+
+  const observation = tooMuch && status === 'idle'
+    ? { kind: 'warn' as const, text: 'The run was stopped. This system makes more calls than your browser can simulate. Lower the traffic or the number of retries.' }
+    : status === 'running' ? observe(nodes, metrics, succeeded, failed) : null
   if (!observation) return null
 
   return (
-    <p className={`absolute bottom-4 left-4 max-w-[300px] rounded-md border bg-[#17181c] px-3 py-2 text-[12px] leading-relaxed z-10 ${observation.kind === 'warn' ? 'border-orange-400/40 text-orange-200' : 'border-white/15 text-white/70'}`}>
+    <p className={`absolute bottom-4 left-4 max-w-[340px] max-md:right-[68px] rounded-[6px] border-[1.5px] bg-plate px-3.5 py-2.5 text-[14px] leading-snug text-ink z-10 ${observation.kind === 'warn' ? 'border-warn' : 'border-line-strong'}`}>
       {observation.text}
     </p>
   )

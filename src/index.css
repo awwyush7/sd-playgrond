@@ -1,133 +1,127 @@
 @import "tailwindcss";
-@import "@xyflow/react/dist/style.css";
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource/b612-mono/400.css";
 
-@theme {
-  --color-bg-base: #0e0f12;
-  --color-bg-surface: #0e0e1a;
-  --color-bg-elevated: #161624;
+/*
+ * The look of a control room wall: one calm surface, and color only where the state of a system
+ * needs it. Green is working, amber is under strain, red is failing. Nothing else on the site is colored,
+ * so a failure is always the first thing you see.
+ *
+ * page   the sheet that text sits on        ink, ink-2, ink-3   text, from strong to quiet
+ * panel  the wall that systems are drawn on line, line-strong   borders
+ * plate  things that lie on either of them  ok, warn, fail      marks; add -ink for text
+ * seam, tile                               the tiles of the wall, see TileWall
+ */
+:root {
+  color-scheme: light;
+  --page: #f4f7f3;
+  --panel: #d9e4da;
+  --plate: #fbfdfa;
+  --ink: #10201a;
+  --ink-2: #3a4941;
+  --ink-3: #52615a;
+  --line: rgb(16 32 26 / 0.15);
+  --line-strong: rgb(16 32 26 / 0.36);
+  --hover: rgb(16 32 26 / 0.06);
+  --ok: #0a7f62;
+  --ok-ink: #08664f;
+  --warn: #ab6b00;
+  --warn-ink: #835200;
+  --fail: #db3b1d;
+  --fail-ink: #b32a0e;
+  --seam: rgb(16 32 26 / 0.09);
+  --seam-light: rgb(255 255 255 / 0.42);
+  --tile-dark: rgb(16 32 26 / 0.022);
+  --tile-light: rgb(255 255 255 / 0.17);
+}
 
-  --color-node-client: #3B82F6;
-  --color-node-gateway: #8B5CF6;
-  --color-node-lb: #F97316;
-  --color-node-service: #22C55E;
-  --color-node-cache: #EF4444;
-  --color-node-db: #F59E0B;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b1512;
+  --panel: #12211c;
+  --plate: #1a2c26;
+  --ink: #e8f0ea;
+  --ink-2: #b2c2b8;
+  --ink-3: #90a399;
+  --line: rgb(232 240 234 / 0.13);
+  --line-strong: rgb(232 240 234 / 0.32);
+  --hover: rgb(232 240 234 / 0.07);
+  --ok: #3fa582;
+  --ok-ink: #6ccba8;
+  --warn: #e0a030;
+  --warn-ink: #ebb350;
+  --fail: #f0563a;
+  --fail-ink: #ff8a70;
+  --seam: rgb(0 0 0 / 0.42);
+  --seam-light: rgb(232 240 234 / 0.055);
+  --tile-dark: rgb(0 0 0 / 0.13);
+  --tile-light: rgb(232 240 234 / 0.022);
+}
 
-  --font-sans: "Inter", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+@theme inline {
+  --color-page: var(--page);
+  --color-panel: var(--panel);
+  --color-plate: var(--plate);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-hover: var(--hover);
+  --color-ok: var(--ok);
+  --color-ok-ink: var(--ok-ink);
+  --color-warn: var(--warn);
+  --color-warn-ink: var(--warn-ink);
+  --color-fail: var(--fail);
+  --color-fail-ink: var(--fail-ink);
+  --color-seam: var(--seam);
+  --color-seam-light: var(--seam-light);
+  --color-tile-dark: var(--tile-dark);
+  --color-tile-light: var(--tile-light);
+
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --font-mono: "B612 Mono", ui-monospace, monospace;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 
 html, body, #root {
-  height: 100%;
+  min-height: 100%;
   margin: 0;
   padding: 0;
-  background: #0e0f12;
-  color: #e2e8f0;
+  background: var(--page);
+  color: var(--ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
-/* ─── ReactFlow canvas ─────────────────────────────────────────────────────── */
-
-.react-flow {
-  background: transparent;
+/* Headings use the wide cut of the same typeface, like the engraved labels on a panel */
+.display {
+  font-weight: 620;
+  font-stretch: 112%;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
 }
 
-.react-flow__background {
-  background: transparent;
+::selection { background: var(--ink); color: var(--page); }
+
+button, select, summary { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
-.react-flow__pane {
-  cursor: default;
+input[type="range"] { accent-color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; }
 }
 
-/* Edges */
-.react-flow__edge-path {
-  stroke: rgba(255, 255, 255, 0.28);
-  stroke-width: 1.5;
-  transition: stroke 0.15s;
-}
-
-.react-flow__edge.selected .react-flow__edge-path,
-.react-flow__edge:hover .react-flow__edge-path {
-  stroke: rgba(255, 255, 255, 0.35);
-}
-
-.react-flow__edge--highlighted .react-flow__edge-path {
-  stroke: #8B5CF6 !important;
-  stroke-width: 2.5 !important;
-  filter: drop-shadow(0 0 5px rgba(139, 92, 246, 0.6));
-}
-
-/* Connection line while dragging */
-.react-flow__connection-path {
-  stroke: rgba(255, 255, 255, 0.4);
-  stroke-width: 1.5;
-  stroke-dasharray: 4 3;
-}
-
-/* Handles */
-.react-flow__handle {
-  width: 9px;
-  height: 9px;
-  border: 2px solid rgba(255, 255, 255, 0.2);
-  background: #161624;
-  transition: border-color 0.15s, transform 0.15s, background 0.15s;
-}
-
-.react-flow__handle:hover,
-.react-flow__handle-connecting {
-  border-color: rgba(255, 255, 255, 0.6) !important;
-  background: #2a2a3e !important;
-  transform: scale(1.25);
-}
-
-/* Controls (zoom buttons — dark theme) */
-.react-flow__controls {
-  background: rgba(14, 14, 26, 0.9) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  border-radius: 10px !important;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4) !important;
-  backdrop-filter: blur(12px);
-  overflow: hidden;
-}
-
-.react-flow__controls-button {
-  background: transparent !important;
-  border: none !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
-  color: rgba(255, 255, 255, 0.4) !important;
-  padding: 6px !important;
-  transition: background 0.15s, color 0.15s;
-}
-
-.react-flow__controls-button:last-child {
-  border-bottom: none !important;
-}
-
-.react-flow__controls-button:hover {
-  background: rgba(255, 255, 255, 0.06) !important;
-  color: rgba(255, 255, 255, 0.8) !important;
-}
-
-.react-flow__controls-button svg {
-  fill: currentColor;
-}
-
-/* Selection box */
-.react-flow__selection {
-  background: rgba(139, 92, 246, 0.06);
-  border: 1px solid rgba(139, 92, 246, 0.4);
-}
-
-/* ─── Scrollbar ─────────────────────────────────────────────────────────────── */
-
-::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 2px;
-}
-::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.15); }
+::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 4px; }
+
+/* Traffic along a line: one gap of the dash pattern per round */
+@keyframes flow { to { stroke-dashoffset: -24px; } }

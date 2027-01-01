@@ -4,6 +4,17 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#d9e4da" />
+    <script>
+      // Before the first paint, so the page never flashes in the wrong colors. See src/app/theme.ts
+      (function () {
+        var chosen = null
+        try { chosen = localStorage.getItem('sd-playground-theme') } catch (e) { /* storage is blocked */ }
+        var dark = chosen ? chosen === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        if (dark) document.querySelector('meta[name="theme-color"]').content = '#12211c'
+      })()
+    </script>
     <title>SD Playground: fix a failing system</title>
     <meta name="description" content="Find the cause of a failing system and fix it. Each drill is a running simulation with real queues, timeouts and retries, and it decides if your fix works." />
 

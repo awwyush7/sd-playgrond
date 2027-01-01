@@ -4,6 +4,7 @@ import { node, edge } from './graph'
 export const retryStorm: Drill = {
   id: 'still-down',
   title: 'It recovered, but we did not',
+  concept: 'Retry storms',
   level: 'Hard',
   minutes: 8,
   summary: 'The slow dependency is healthy again. Checkout is still down.',
@@ -16,9 +17,9 @@ export const retryStorm: Drill = {
   graph: {
     nodes: [
       node('client', 'Customers', 0, 120, { nodeType: 'client', routes: [{ id: 'checkout', method: 'POST', path: '/checkout', rps: 100 }] }),
-      node('gateway', 'API Gateway', 230, 120, { nodeType: 'gateway', rules: [{ id: 'checkout', method: 'POST', pathPrefix: '/checkout', targetNodeId: 'checkout' }] }),
-      node('checkout', 'Checkout', 460, 120, { nodeType: 'service', latencyMs: 10, errorRate: 0, workers: 500, timeoutMs: 300, maxRetries: 3, backoffMs: 50, retryBudgetPct: 100 }),
-      node('payments', 'Payments API', 690, 120, { nodeType: 'service', latencyMs: 40, errorRate: 2, workers: 10 }),
+      node('gateway', 'API Gateway', 270, 120, { nodeType: 'gateway', rules: [{ id: 'checkout', method: 'POST', pathPrefix: '/checkout', targetNodeId: 'checkout' }] }),
+      node('checkout', 'Checkout', 550, 120, { nodeType: 'service', latencyMs: 10, errorRate: 0, workers: 500, timeoutMs: 300, maxRetries: 3, backoffMs: 50, retryBudgetPct: 100 }),
+      node('payments', 'Payments API', 820, 120, { nodeType: 'service', latencyMs: 40, errorRate: 2, workers: 10 }),
     ],
     edges: [edge('client', 'gateway'), edge('gateway', 'checkout'), edge('checkout', 'payments')],
   },
@@ -31,6 +32,7 @@ export const retryStorm: Drill = {
     { kind: 'number', id: 'budget', nodeIds: ['checkout'], field: 'retryBudgetPct', where: 'Checkout', label: 'Retry budget (retries allowed per 100 requests)', initial: 100, min: 5, max: 100, step: 5 },
   ],
   goal: { minSuccessPct: 99.5, maxP99Ms: 700, fromMs: 30_000, untilMs: 60_000, text: 'Within 12 seconds of the provider recovering, 99.5% of checkouts succeed, with p99 latency under 700ms.' },
+  fix: { budget: 10 },
   hints: [
     'Customers start 100 checkouts a second. How many calls a second does the Payments API receive?',
     'A timed-out call is not cancelled. The Payments API still does the work, and nobody uses the answer.',

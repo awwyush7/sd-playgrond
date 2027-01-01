@@ -1,5 +1,6 @@
 import type { AppNode, NodeConfig } from '../types'
-import { createSimulation, percentile } from '../simulation/engine'
+import { createSimulation, percentile, type RequestResult } from '../simulation/engine'
+import { stripOf, type Strip } from './strip'
 import type { Drill, KnobValues, Verdict } from './types'
 
 const SEEDS = [11, 23, 47]
@@ -20,25 +21,29 @@ export function applyKnobs(drill: Drill, values: KnobValues): AppNode[] {
 }
 
 // Replays the whole incident with the given settings. Every seed must meet the goal, so a fix
-// cannot pass on lucky traffic. The numbers reported are from the worst seed.
+// cannot pass on lucky traffic. The numbers reported are from the worst seed, the strip is from the first.
 export function evaluate(drill: Drill, values: KnobValues): Verdict {
   const nodes = applyKnobs(drill, values)
   const { fromMs, untilMs, minSuccessPct, maxP99Ms } = drill.goal
   let successPct = 100
   let p99Ms = 0
+  let strip: Strip = []
 
   for (const seed of SEEDS) {
     const latencies: number[] = []
     let failed = 0
+    const all: RequestResult[] = []
     createSimulation({
       nodes, edges: drill.graph.edges, disturbances: drill.disturbances, seed,
       onResult: r => {
+        if (seed === SEEDS[0]) all.push(r)
         if (r.startedAt < fromMs || r.startedAt >= untilMs) return
         latencies.push(r.latency)  // a failure counts with the time the user waited for it
         if (!r.ok) failed++
       },
     }).advanceTo(untilMs + SETTLE_MS)
 
+    if (seed === SEEDS[0]) strip = stripOf(all, drill.goal)
     successPct = Math.min(successPct, latencies.length > 0 ? 100 * (1 - failed / latencies.length) : 0)
     p99Ms = Math.max(p99Ms, percentile(latencies, 0.99))
   }
@@ -46,5 +51,5 @@ export function evaluate(drill: Drill, values: KnobValues): Verdict {
   const failedOn: Verdict['failedOn'] = []
   if (successPct < minSuccessPct) failedOn.push('success')
   if (p99Ms > maxP99Ms) failedOn.push('latency')
-  return { passed: failedOn.length === 0, successPct, p99Ms: Math.round(p99Ms), failedOn }
+  return { passed: failedOn.length === 0, successPct, p99Ms: Math.round(p99Ms), failedOn, strip }
 }

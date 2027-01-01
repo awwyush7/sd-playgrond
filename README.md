@@ -12,23 +12,33 @@ Built for engineers and learners who want to build intuition about how distribut
 |---|---|---|
 | The query is fast, the page is slow | Warm-up | `?drill=slow-orders` |
 | One request in three | Medium | `?drill=one-in-three` |
+| Every ten seconds | Medium | `?drill=every-ten-seconds` |
+| Three quiet servers | Medium | `?drill=quiet-shards` |
+| The retry that never helped | Medium | `?drill=too-late` |
+| The part nobody needs | Medium | `?drill=optional-part` |
+| Everyone waits, nobody buys | Hard | `?drill=nobody-buys` |
 | It recovered, but we did not | Hard | `?drill=still-down` |
 
 A drill is one file in `src/drills/`. "Test this fix" replays the whole incident three times with different traffic, and all three runs must meet the goal. `drills.test.ts` checks that each drill starts broken, that the fixes pass, and that the fixes the debrief calls wrong really fail. Add those cases for every new drill.
+
+The strips on the home page are one minute of every drill, before and after the fix, taken from the simulation. `drills.test.ts` keeps them in `src/drills/strips.json`. After a wanted change to a drill or the engine, run `npx vitest run -u`.
 
 ---
 
 ## What it does
 
 - **Drag-and-drop canvas** — place Clients, API Gateways, Load Balancers, Services, Caches, and Databases
-- **Live packet animation** — dots travel the edges at configurable speed, colored by outcome (green = success, red = error, orange = dropped)
-- **Per-node metrics** — RPS, error rate, P99 latency, queue length and busy workers or connections
+- **Live canvas** — dots for requests, retries and failures, and lines that are as thick as the traffic in them
+- **Light and dark mode** — follows the device, with a switch in the header
+- **Per-node numbers** — traffic, failures, p99 latency, waiting requests and busy workers or connections
 - **Routing rules** — configure path-prefix rules on gateways; watch unmatched requests drop
 - **Multi-route clients** — each client sends multiple request types (method + path + RPS) independently
 - **Inspect mode** — step through a single request hop-by-hop, seeing every routing decision
 - **Failure scenarios** — pre-built templates that demonstrate DB connection pool saturation and the before/after effect of a cache layer
 - **URL sharing** — every graph serializes to a shareable `?g=` param; graphs load instantly on open
-- **Save / load** — local graph storage, no account needed
+- **Save / load** — the canvas saves itself in the browser, with undo, redo and named copies
+- **Progress** — what you solved, how many tries it took, and a note about each cause to read again
+- **Optional accounts** — sync progress and saved systems between devices (see below)
 
 ---
 
@@ -52,7 +62,7 @@ A drill is one file in `src/drills/`. "Test this fix" replays the whole incident
 - **Tailwind CSS v4**
 - **Vite 8**
 
-No backend. No database. Fully client-side — the URL *is* the save format.
+Everything runs in the browser, and the URL *is* the save format. Accounts are optional: with two environment variables the site also offers sign-in through Supabase, and without them it has no backend at all. Setup is in [docs/accounts.md](docs/accounts.md).
 
 ---
 
@@ -82,8 +92,12 @@ npm run preview # preview the production build locally
 - **Databases** have a connection pool. Queries beyond it wait in line. Connections past `maxThroughput` only make each query slower.
 - **Timeouts** stop the caller from waiting, but the work it asked for still runs.
 - **Retries** use exponential backoff with jitter, and can be limited by a retry budget.
+- **Circuit breakers** look at the last 20 calls. Too many failures open the breaker, and one trial call at a time decides when it closes.
+- **Queues** have a limit. Requests beyond it are refused at once.
+- **Caches** either have a fixed hit rate, or keep real entries per key that expire. Requests that miss together can be merged into one.
+- **Keys** decide which shard a request goes to, and one key can be made hotter than the others.
 
-What it does not model yet: network delay, circuit breakers, cache contents (the hit rate is a fixed number), and services that call more than one dependency.
+What it does not model yet: network delay, and services that call more than one dependency.
 
 The dots on the canvas are a sample of the simulated requests. The numbers count all of them.
 
@@ -93,26 +107,26 @@ The dots on the canvas are a sample of the simulated requests. The numbers count
 
 ```
 src/
+  app/            # Routes. Pages live in the query string
+  pages/          # Home, Drill, Build, Progress, Privacy
+  account/        # Optional sign-in and sync. Not loaded unless it is configured
   components/
-    nodes/        # ClientNode, GatewayNode, LoadBalancerNode, ServiceNode, CacheNode, DatabaseNode
-    panels/       # Config panels for each node type
-    ui/           # Toolbar, Palette, ConfigPanel, MetricsBar, PacketOverlay, SimObserver, …
-  data/
-    learnContent.ts   # Per-node educational content (Learn tab)
-  drills/         # One file per drill, plus the code that judges a fix
+    canvas/       # The canvas and its key
+    drill/        # Drill panel, live charts, sharing a result
+    home/         # The live incident on the home page
+    nodes/        # The node on the canvas, and the words it uses
+    system/       # Lamps, station boards, outage strips and traffic bars
+    panels/       # Settings for each node type
+    ui/           # Builder parts: toolbar, palette, metrics, inspect
+  drills/         # One file per drill, the code that judges a fix, and the progress format
   simulation/
     engine.ts     # Discrete-event simulation
     router.ts     # Per-node routing logic for Inspect mode
     validator.ts  # Graph validation + architectural hints
     inspector.ts  # Inspect mode trace builder
-  stores/
-    graphStore.ts       # Node/edge state, validation, save/load
-    simulationStore.ts  # Simulation lifecycle, metrics, speed
-  types/
-    index.ts      # All shared types
-  utils/
-    templates.ts  # Template graph builders
-    urlShare.ts   # Serialize / deserialize graph to URL param
+  stores/         # Canvas, simulation, drill, progress, saved systems, route
+  utils/          # Templates, share links, storage
+supabase/         # Database for optional accounts, with tests
 ```
 
 ---

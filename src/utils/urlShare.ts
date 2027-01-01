@@ -1,14 +1,19 @@
 import LZString from 'lz-string'
 import { nanoid } from 'nanoid'
 import type { AppNode, AppEdge } from '../types'
+import { isObject, readGraph } from './readGraph'
 
 interface SerializedGraph {
   nodes: AppNode[]
   edges: AppEdge[]
 }
 
+// Leaves out what the canvas adds for itself (sizes, selection), which keeps links short
 export function serializeGraph(nodes: AppNode[], edges: AppEdge[]): string {
-  const data: SerializedGraph = { nodes, edges }
+  const data: SerializedGraph = {
+    nodes: nodes.map(({ id, type, position, data }) => ({ id, type, position, data })),
+    edges: edges.map(({ id, source, target }) => ({ id, source, target, type: 'default' })),
+  }
   const json = JSON.stringify(data)
   return LZString.compressToEncodedURIComponent(json)
 }
@@ -52,14 +57,10 @@ function migrateGraph(graph: SerializedGraph): SerializedGraph {
 export function deserializeGraph(param: string): SerializedGraph {
   const json = LZString.decompressFromEncodedURIComponent(param)
   if (!json) throw new Error('Invalid share URL: decompression failed')
-  const parsed = JSON.parse(json) as unknown
-  if (
-    typeof parsed !== 'object' ||
-    parsed === null ||
-    !Array.isArray((parsed as SerializedGraph).nodes) ||
-    !Array.isArray((parsed as SerializedGraph).edges)
-  ) {
+  const parsed: unknown = JSON.parse(json)
+  if (!isObject(parsed) || !Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) {
     throw new Error('Invalid share URL: malformed graph data')
   }
-  return migrateGraph(parsed as SerializedGraph)
+  const { nodes, edges } = migrateGraph({ nodes: parsed.nodes, edges: parsed.edges })
+  return readGraph(nodes, edges)
 }

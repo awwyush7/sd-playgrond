@@ -1,0 +1,56 @@
+.react-flow, .react-flow__background { background: transparent; }
+.react-flow__pane { cursor: default; }
+
+.react-flow__edge-path {
+  stroke: var(--ink);
+  stroke-linecap: butt;
+  transition: stroke 0.2s, stroke-width 0.25s;
+}
+.react-flow__edge.is-failing .react-flow__edge-path { stroke: var(--fail); }
+.react-flow__edge.selected .react-flow__edge-path,
+.react-flow__edge.is-inspected .react-flow__edge-path { stroke: var(--ink); stroke-dasharray: 10 5; }
+
+.react-flow__connection-path {
+  stroke: var(--ink-3);
+  stroke-width: 2.5;
+  stroke-dasharray: 5 4;
+}
+
+.react-flow__handle {
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--ink);
+  background: var(--plate);
+}
+/* Larger than it looks, so that it is easy to grab */
+.react-flow__handle::after { content: ""; position: absolute; inset: -10px; }
+.react-flow__handle.connectable:hover,
+.react-flow__handle.connectingfrom,
+.react-flow__handle.connectingto { background: var(--ink); }
+
+.react-flow__controls {
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: none;
+}
+.react-flow__controls-button {
+  width: 32px;
+  height: 32px;
+  background: var(--plate);
+  border: none;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.react-flow__controls-button:last-child { border-bottom: none; }
+.react-flow__controls-button:hover { background: var(--page); color: var(--ink); }
+.react-flow__controls-button svg { fill: currentColor; }
+
+.react-flow__selection,
+.react-flow__nodesselection-rect {
+  background: var(--hover);
+  border: 1px solid var(--line-strong);
+}
+
+/* Nothing can be connected in a drill, so the lines go straight into the nodes */
+.is-locked .react-flow__handle { opacity: 0; pointer-events: none; }

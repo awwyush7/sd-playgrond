@@ -17,7 +17,9 @@ import { useGraphStore } from './graphStore'
 const TICK_MS = 100
 const TRANSIT_MS = 450
 const FAILURE_VISIBLE_MS = 600
-const MAX_DOTS_PER_EDGE_PER_TICK = 2
+const MAX_DOTS_PER_EDGE_PER_TICK = 1
+// A tick has 100ms. Retries on top of retries can multiply into more work than any browser can do.
+const MAX_EVENTS_PER_TICK = 60_000
 
 interface StartOptions {
   disturbances?: Disturbance[]
@@ -28,6 +30,7 @@ interface SimulationState {
   status: SimulationStatus
   packets: AnimatedPacket[]
   metrics: Map<string, NodeMetrics>
+  edgeTraffic: Map<string, number>  // calls per second over the last second
   history: HistoryPoint[]
   succeededCount: number
   failedCount: number
@@ -35,6 +38,7 @@ interface SimulationState {
   inspectTrace: TraceStep[] | null
   inspectStepIndex: number
   tickIntervalRef: ReturnType<typeof setInterval> | null
+  tooMuch: boolean  // the last run was stopped because it was more than the browser can simulate
 }
 
 interface SimulationActions {
@@ -52,6 +56,7 @@ export type SimulationStore = SimulationState & SimulationActions
 const EMPTY_RUN = {
   packets: [] as AnimatedPacket[],
   metrics: new Map<string, NodeMetrics>(),
+  edgeTraffic: new Map<string, number>(),
   history: [] as HistoryPoint[],
   succeededCount: 0,
   failedCount: 0,
@@ -65,6 +70,7 @@ export const useSimulationStore = create<SimulationStore>()(
     inspectTrace: null,
     inspectStepIndex: 0,
     tickIntervalRef: null,
+    tooMuch: false,
 
     startSimulation: ({ disturbances, startAtMs = 0 } = {}) => {
       const existing = get().tickIntervalRef
@@ -77,6 +83,7 @@ export const useSimulationStore = create<SimulationStore>()(
       let nextId = 0
       let fresh: AnimatedPacket[] = []
       const drawn = new Map<string, number>()  // dots already added this tick, per edge or node
+      let calls: Array<{ at: number; edgeId: string }> = []
 
       function draw(key: string, limit: number, packet: Omit<AnimatedPacket, 'id' | 'startedAt' | 'transitMs'>) {
         const count = drawn.get(key) ?? 0
@@ -89,9 +96,12 @@ export const useSimulationStore = create<SimulationStore>()(
       const sim = createSimulation({
         nodes, edges, disturbances,
         seed: Math.floor(Math.random() * 2 ** 31),
-        onHop: hop => draw(hop.edgeId, MAX_DOTS_PER_EDGE_PER_TICK, {
-          nodeId: hop.targetNodeId, edgeId: hop.edgeId, kind: hop.isRetry ? 'retry' : 'request',
-        }),
+        onHop: hop => {
+          if (live) calls.push({ at: sim.now, edgeId: hop.edgeId })
+          draw(hop.edgeId, MAX_DOTS_PER_EDGE_PER_TICK, {
+            nodeId: hop.targetNodeId, edgeId: hop.edgeId, kind: hop.isRetry ? 'retry' : 'request',
+          })
+        },
         onNodeFailure: nodeId => draw(nodeId, 1, { nodeId, edgeId: null, kind: 'failure' }),
       })
       sim.advanceTo(startAtMs)
@@ -99,11 +109,17 @@ export const useSimulationStore = create<SimulationStore>()(
 
       const publish = () => {
         const now = Date.now()
+        calls = calls.filter(c => c.at > sim.now - 1000)
+        const edgeTraffic = new Map<string, number>()
+        // In the first second there is less than a second to count, so the count is scaled up
+        const seconds = Math.min(1, Math.max(TICK_MS, sim.now - startAtMs) / 1000)
+        for (const { edgeId } of calls) edgeTraffic.set(edgeId, (edgeTraffic.get(edgeId) ?? 0) + 1 / seconds)
         const visible = get().packets.filter(p =>
           now - p.startedAt < (p.kind === 'failure' ? FAILURE_VISIBLE_MS : p.transitMs))
         set({
           packets: [...visible, ...fresh],
           metrics: sim.metrics(),
+          edgeTraffic,
           history: sim.history(),
           succeededCount: sim.succeeded,
           failedCount: sim.failed,
@@ -118,11 +134,16 @@ export const useSimulationStore = create<SimulationStore>()(
           ({ nodes, edges } = graph)
           sim.setGraph(nodes, edges)
         }
-        sim.advanceTo(sim.now + TICK_MS * get().simSpeed)
+        if (graph.nodes.length === 0) return get().stopSimulation()
+        if (!sim.advanceTo(sim.now + TICK_MS * get().simSpeed, MAX_EVENTS_PER_TICK)) {
+          get().stopSimulation()
+          set({ tooMuch: true })
+          return
+        }
         publish()
       }, TICK_MS)
 
-      set({ ...EMPTY_RUN, status: 'running', tickIntervalRef: intervalId })
+      set({ ...EMPTY_RUN, status: 'running', tickIntervalRef: intervalId, tooMuch: false })
       publish()
     },
 

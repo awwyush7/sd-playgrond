@@ -1,46 +1,6 @@
 import { nanoid } from 'nanoid'
 import { useGraphStore } from '../stores/graphStore'
 
-export interface Template {
-  id: string
-  name: string
-  description: string
-  badge: string
-}
-
-export const TEMPLATES: Template[] = [
-  {
-    id: 'three-tier',
-    name: '3-Tier Web App',
-    description: 'Client → Gateway → Service → Database',
-    badge: 'Beginner',
-  },
-  {
-    id: 'load-balanced',
-    name: 'Load Balanced + Cache',
-    description: 'Two services, Redis look-aside cache, Postgres',
-    badge: 'Intermediate',
-  },
-  {
-    id: 'microservices',
-    name: 'Microservices',
-    description: 'Two independent services with separate databases',
-    badge: 'Advanced',
-  },
-  {
-    id: 'db-overload',
-    name: 'DB Overload',
-    description: 'High RPS saturates a small connection pool — watch the queue grow',
-    badge: 'Scenario',
-  },
-  {
-    id: 'cache-effect',
-    name: 'Cache Effect',
-    description: 'Same load with a cache in front, and the DB queue stays near zero',
-    badge: 'Scenario',
-  },
-]
-
 function getStore() {
   return useGraphStore.getState()
 }
@@ -52,9 +12,9 @@ function loadThreeTier() {
   resetGraph()
 
   const clientId = addNode('client', { x: 60, y: 200 })
-  const gatewayId = addNode('gateway', { x: 300, y: 200 })
-  const svcId = addNode('service', { x: 560, y: 200 })
-  const dbId = addNode('database', { x: 820, y: 200 })
+  const gatewayId = addNode('gateway', { x: 340, y: 200 })
+  const svcId = addNode('service', { x: 640, y: 200 })
+  const dbId = addNode('database', { x: 930, y: 200 })
 
   updateNodeLabel(clientId, 'Web Client')
   updateNodeLabel(gatewayId, 'API Gateway')
@@ -90,12 +50,12 @@ function loadLoadBalanced() {
   resetGraph()
 
   const clientId  = addNode('client',        { x: 60,  y: 260 })
-  const gatewayId = addNode('gateway',        { x: 300, y: 260 })
-  const lbId      = addNode('load-balancer',  { x: 540, y: 260 })
-  const svcAId    = addNode('service',        { x: 780, y: 120 })
-  const svcBId    = addNode('service',        { x: 780, y: 400 })
-  const cacheId   = addNode('cache',          { x: 1020, y: 260 })
-  const dbId      = addNode('database',       { x: 1260, y: 260 })
+  const gatewayId = addNode('gateway',        { x: 340, y: 260 })
+  const lbId      = addNode('load-balancer',  { x: 610, y: 260 })
+  const svcAId    = addNode('service',        { x: 890, y: 120 })
+  const svcBId    = addNode('service',        { x: 890, y: 400 })
+  const cacheId   = addNode('cache',          { x: 1160, y: 260 })
+  const dbId      = addNode('database',       { x: 1440, y: 260 })
 
   updateNodeLabel(clientId,  'Web Client')
   updateNodeLabel(gatewayId, 'API Gateway')
@@ -118,7 +78,10 @@ function loadLoadBalanced() {
 
   updateNodeConfig(gatewayId, {
     nodeType: 'gateway',
-    rules: [{ id: nanoid(6), method: 'GET', pathPrefix: '/api', targetNodeId: lbId }],
+    rules: [
+      { id: nanoid(6), method: 'GET', pathPrefix: '/api', targetNodeId: lbId },
+      { id: nanoid(6), method: 'POST', pathPrefix: '/api', targetNodeId: lbId },
+    ],
   })
 
   updateNodeConfig(clientId, {
@@ -154,12 +117,12 @@ function loadMicroservices() {
   // Correct microservices pattern: gateway routes each request TYPE to its own service.
   // A load balancer only makes sense behind a single service for horizontal scaling.
   const clientId    = addNode('client',   { x: 60,  y: 220 })
-  const gatewayId   = addNode('gateway',  { x: 280, y: 220 })
-  const authSvcId   = addNode('service',  { x: 520, y: 90  })
-  const prodSvcId   = addNode('service',  { x: 520, y: 360 })
-  const authDbId    = addNode('database', { x: 760, y: 90  })
-  const prodCacheId = addNode('cache',    { x: 760, y: 360 })
-  const prodDbId    = addNode('database', { x: 1000, y: 360 })
+  const gatewayId   = addNode('gateway',  { x: 310, y: 220 })
+  const authSvcId   = addNode('service',  { x: 590, y: 90  })
+  const prodSvcId   = addNode('service',  { x: 590, y: 360 })
+  const authDbId    = addNode('database', { x: 860, y: 90  })
+  const prodCacheId = addNode('cache',    { x: 860, y: 360 })
+  const prodDbId    = addNode('database', { x: 1140, y: 360 })
 
   updateNodeLabel(clientId,    'Mobile App')
   updateNodeLabel(gatewayId,   'API Gateway')
@@ -209,9 +172,9 @@ function loadDbOverload() {
   resetGraph()
 
   const clientId  = addNode('client',  { x: 60,  y: 200 })
-  const gatewayId = addNode('gateway', { x: 300, y: 200 })
-  const svcId     = addNode('service', { x: 540, y: 200 })
-  const dbId      = addNode('database', { x: 780, y: 200 })
+  const gatewayId = addNode('gateway', { x: 340, y: 200 })
+  const svcId     = addNode('service', { x: 610, y: 200 })
+  const dbId      = addNode('database', { x: 890, y: 200 })
 
   updateNodeLabel(clientId,  'Heavy Client')
   updateNodeLabel(gatewayId, 'API Gateway')
@@ -249,10 +212,10 @@ function loadCacheEffect() {
   resetGraph()
 
   const clientId  = addNode('client',   { x: 60,  y: 200 })
-  const gatewayId = addNode('gateway',  { x: 300, y: 200 })
-  const svcId     = addNode('service',  { x: 540, y: 200 })
-  const cacheId   = addNode('cache',    { x: 780, y: 200 })
-  const dbId      = addNode('database', { x: 1020, y: 200 })
+  const gatewayId = addNode('gateway',  { x: 340, y: 200 })
+  const svcId     = addNode('service',  { x: 610, y: 200 })
+  const cacheId   = addNode('cache',    { x: 890, y: 200 })
+  const dbId      = addNode('database', { x: 1160, y: 200 })
 
   updateNodeLabel(clientId,  'Heavy Client')
   updateNodeLabel(gatewayId, 'API Gateway')

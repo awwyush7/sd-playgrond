@@ -1,7 +1,7 @@
 import { useGraphStore } from '../../stores/graphStore'
 import type { ServiceConfig } from '../../types'
 import { SERVICE_DEFAULTS } from '../../simulation/engine'
-import { Field, NumberInput } from './ClientPanel'
+import { Field, Group, NumberInput, Select } from './fields'
 
 export function ServicePanel({ nodeId }: { nodeId: string }) {
   const node = useGraphStore(s => s.nodes.find(n => n.id === nodeId))
@@ -18,7 +18,7 @@ export function ServicePanel({ nodeId }: { nodeId: string }) {
 
   return (
     <div className="space-y-3">
-      <Field label="Processing Latency (ms)">
+      <Field label="Time per request (ms)">
         <NumberInput
           defaultValue={cfg.latencyMs}
           min={1}
@@ -27,35 +27,51 @@ export function ServicePanel({ nodeId }: { nodeId: string }) {
         />
       </Field>
 
-      <Field label="Error Rate (%)">
+      <Field label="Error rate (%)">
         <NumberInput
+          decimals
           defaultValue={cfg.errorRate}
           min={0}
           max={100}
           onCommit={v => update({ errorRate: Math.min(100, Math.max(0, v)) })}
         />
-        {cfg.errorRate > 0 && (
-          <p className="text-[10px] text-red-400/60 font-mono">
-            {cfg.errorRate}% of requests will fail
-          </p>
-        )}
       </Field>
 
       <Field label="Workers (requests at once)">
         <NumberInput defaultValue={settings.workers} min={1} max={5000} onCommit={v => update({ workers: v })} />
       </Field>
-      <Field label="Dependency Timeout (ms)">
-        <NumberInput defaultValue={settings.timeoutMs} min={10} max={60000} onCommit={v => update({ timeoutMs: v })} />
+      <Field label="Requests that may wait in line">
+        <NumberInput defaultValue={settings.queueLimit} min={0} max={10000} onCommit={v => update({ queueLimit: v })} />
       </Field>
-      <Field label="Retries">
-        <NumberInput defaultValue={settings.maxRetries} min={0} max={10} onCommit={v => update({ maxRetries: v })} />
-      </Field>
-      <Field label="Retry Backoff (ms)">
-        <NumberInput defaultValue={settings.backoffMs} min={0} max={10000} onCommit={v => update({ backoffMs: v })} />
-      </Field>
-      <Field label="Retry Budget (% of requests)">
-        <NumberInput defaultValue={settings.retryBudgetPct} min={0} max={100} onCommit={v => update({ retryBudgetPct: v })} />
-      </Field>
+
+      <Group title="Calls to its dependency">
+        <Field label="Timeout (ms)">
+          <NumberInput defaultValue={settings.timeoutMs} min={10} max={60000} onCommit={v => update({ timeoutMs: v })} />
+        </Field>
+        <Field label="Retries">
+          <NumberInput defaultValue={settings.maxRetries} min={0} max={10} onCommit={v => update({ maxRetries: v })} />
+        </Field>
+        <Field label="Backoff before a retry (ms)">
+          <NumberInput defaultValue={settings.backoffMs} min={0} max={10000} onCommit={v => update({ backoffMs: v })} />
+        </Field>
+        <Field label="Retry budget (% of requests)">
+          <NumberInput defaultValue={settings.retryBudgetPct} min={0} max={100} onCommit={v => update({ retryBudgetPct: v })} />
+        </Field>
+        <Field label="Circuit breaker: open at % failed (0 = off)">
+          <NumberInput defaultValue={settings.breakerPct} min={0} max={100} onCommit={v => update({ breakerPct: v })} />
+        </Field>
+        {settings.breakerPct > 0 && (
+          <Field label="Breaker: try again after (ms)">
+            <NumberInput defaultValue={settings.breakerCooldownMs} min={100} max={60000} onCommit={v => update({ breakerCooldownMs: v })} />
+          </Field>
+        )}
+        <Field label="When the call fails">
+          <Select
+            value={cfg.onDependencyFailure ?? 'error'} onChange={v => update({ onDependencyFailure: v })}
+            options={[{ value: 'error', label: 'Return an error' }, { value: 'fallback', label: 'Answer without it' }]}
+          />
+        </Field>
+      </Group>
     </div>
   )
 }
