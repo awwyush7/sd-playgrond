@@ -310,7 +310,6 @@ export function createSimulation(options: SimulationOptions): Simulation {
     breaker.era++
   }
 
-  // Returns null when the call must not be sent, or else the function that reports its result
   function breakerOf(nodeId: string, dependencyId: string): Breaker {
     const { breakers } = stateOf(nodeId)
     let breaker = breakers.get(dependencyId)
@@ -321,12 +320,13 @@ export function createSimulation(options: SimulationOptions): Simulation {
     return breaker
   }
 
-  // The state shown for a node: the worst of its breakers
-  function worstBreaker(state: NodeState): BreakerState {
-    const all = [...state.breakers.values()].map(b => b.state)
+  // The state shown for a node: the worst breaker of the dependencies it is connected to now
+  function worstBreaker(nodeId: string): BreakerState {
+    const all = (outgoing.get(nodeId) ?? []).map(e => stateOf(nodeId).breakers.get(e.target)?.state)
     return all.includes('open') ? 'open' : all.includes('half-open') ? 'half-open' : 'closed'
   }
 
+  // Returns null when the call must not be sent, or else the function that reports its result
   function askBreaker(nodeId: string, dependencyId: string, cfg: ServiceConfig): ((ok: boolean) => void) | null {
     const limit = cfg.breakerPct ?? SERVICE_DEFAULTS.breakerPct
     if (limit <= 0) return () => {}
@@ -551,7 +551,7 @@ export function createSimulation(options: SimulationOptions): Simulation {
           capacity: capacityOf(node),
           ...(cfg.nodeType === 'cache' && cfg.ttlMs && state.lookups.length > 0
             && { hitRate: (100 * state.lookups.filter(l => l.hit).length) / state.lookups.length }),
-          ...(cfg.nodeType === 'service' && (cfg.breakerPct ?? 0) > 0 && { breaker: worstBreaker(state) }),
+          ...(cfg.nodeType === 'service' && (cfg.breakerPct ?? 0) > 0 && { breaker: worstBreaker(node.id) }),
         })
       }
       return result

@@ -410,6 +410,16 @@ describe('a service with two dependencies', () => {
     expect(sim.metrics().get('api')!.breaker).toBe('open')
   })
 
+  test('a dependency that is no longer connected does not keep the breaker open', () => {
+    const g = twoDeps({ breakerPct: 50, timeoutMs: 200 }, [{ nodeId: 'orders', fromMs: 0, untilMs: Infinity, latencyFactor: 1000 }])
+    const sim = createSimulation({ ...g, seed: 1 })
+    sim.advanceTo(20_000)
+    expect(sim.metrics().get('api')!.breaker).toBe('open')
+    sim.setGraph(g.nodes, g.edges.filter(e => e.target !== 'orders'))
+    sim.advanceTo(25_000)
+    expect(sim.metrics().get('api')!.breaker).toBe('closed')
+  })
+
   test('one dependency behaves exactly as before', () => {
     const g = graph(50, 5)
     const a = run(g, 20_000).results
