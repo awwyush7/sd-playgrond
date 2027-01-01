@@ -124,7 +124,9 @@ function readEdge(e: Fields): AppEdge {
   if (e.data === undefined || e.data === null) return edge
   if (!isObject(e.data)) fail('edge data')
   const { delayMs } = optional(e.data, 'delayMs', within(0, MAX_EDGE_DELAY_MS))
-  return delayMs ? { ...edge, data: { delayMs } } : edge
+  const { onFailure } = optional(e.data, 'onFailure', choice('error', 'continue'))
+  const data = { ...(delayMs && { delayMs }), ...(onFailure === 'continue' && { onFailure }) }
+  return Object.keys(data).length > 0 ? { ...edge, data } : edge
 }
 
 export function readGraph(nodes: unknown, edges: unknown): { nodes: AppNode[]; edges: AppEdge[] } {

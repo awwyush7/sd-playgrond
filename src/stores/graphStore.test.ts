@@ -205,3 +205,13 @@ test('how a service calls its dependencies survives a shared link, and nonsense 
   expect(read(undefined).callOrder).toBeUndefined()
   expect(() => read('whenever')).toThrow()
 })
+
+test('a link the service can do without survives a shared link, and nonsense is refused', () => {
+  const pack = (value: unknown) => LZString.compressToEncodedURIComponent(JSON.stringify(value))
+  const read = (data: unknown) => deserializeGraph(pack({ nodes: [], edges: [{ id: 'e', source: 'a', target: 'b', data }] })).edges[0]
+  expect(read({ onFailure: 'continue', delayMs: 5 }).data).toEqual({ onFailure: 'continue', delayMs: 5 })
+  expect(read({ onFailure: 'error' }).data).toBeUndefined()
+  expect(() => read({ onFailure: 'maybe' })).toThrow()
+  const edge = { id: 'e', source: 'a', target: 'b', type: 'default', data: { onFailure: 'continue' as const } }
+  expect(deserializeGraph(serializeGraph([], [edge])).edges[0].data).toEqual({ onFailure: 'continue' })
+})

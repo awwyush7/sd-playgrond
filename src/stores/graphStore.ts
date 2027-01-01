@@ -12,6 +12,7 @@ import { nanoid } from 'nanoid'
 import type {
   AppNode,
   AppEdge,
+  AppEdgeData,
   NodeType,
   NodeConfig,
   NodeStatus,
@@ -92,6 +93,7 @@ interface GraphActions {
   removeNode: (id: string) => void
   updateNodeConfig: (id: string, config: NodeConfig) => void
   setEdgeDelay: (id: string, delayMs: number) => void
+  updateEdgeData: (id: string, data: AppEdgeData) => void
   updateNodeStatus: (id: string, status: NodeStatus) => void
   updateNodeLabel: (id: string, label: string) => void
   setSelectedNode: (id: string | null) => void
@@ -220,6 +222,11 @@ export const useGraphStore = create<GraphStore>()(
         })
         return { edges }
       })
+    },
+
+    updateEdgeData: (id, data) => {
+      get().checkpoint()
+      set(state => ({ edges: state.edges.map(e => (e.id === id ? { ...e, data } : e)) }))
     },
 
     updateNodeStatus: (id, status) => {

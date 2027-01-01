@@ -35,4 +35,4 @@ S = one cycle, M = two or three cycles.
 - [ ] Drill: thundering herd after a restart.
 - [ ] Drill: queue backlog with a slow consumer.
 - [x] Drill: timeout shorter than the retry chain.
-- [ ] Drill: slow third-party dependency.
+- [x] Drill: slow third-party dependency.

@@ -1,4 +1,4 @@
-import type { AppNode, NodeConfig } from '../types'
+import type { AppEdge, AppNode, NodeConfig } from '../types'
 import { createSimulation, percentile, type RequestResult } from '../simulation/engine'
 import { stripOf, type Strip } from './strip'
 import type { Drill, KnobValues, Verdict } from './types'
@@ -22,8 +22,19 @@ export function applyKnobs(drill: Drill, values: KnobValues): AppNode[] {
 
 // Replays the whole incident with the given settings. Every seed must meet the goal, so a fix
 // cannot pass on lucky traffic. The numbers reported are from the worst seed, the strip is from the first.
+export function applyEdgeKnobs(drill: Drill, values: KnobValues): AppEdge[] {
+  return drill.graph.edges.map(edge => {
+    const patch: Record<string, unknown> = {}
+    for (const knob of drill.knobs) {
+      if (knob.edgeIds?.includes(edge.id)) patch[knob.field] = values[knob.id] ?? knob.initial
+    }
+    return Object.keys(patch).length === 0 ? edge : { ...edge, data: { ...edge.data, ...patch } }
+  })
+}
+
 export function evaluate(drill: Drill, values: KnobValues): Verdict {
   const nodes = applyKnobs(drill, values)
+  const edges = applyEdgeKnobs(drill, values)
   const { fromMs, untilMs, minSuccessPct, maxP99Ms } = drill.goal
   let successPct = 100
   let p99Ms = 0
@@ -34,7 +45,7 @@ export function evaluate(drill: Drill, values: KnobValues): Verdict {
     let failed = 0
     const all: RequestResult[] = []
     createSimulation({
-      nodes, edges: drill.graph.edges, disturbances: drill.disturbances, seed,
+      nodes, edges, disturbances: drill.disturbances, seed,
       onResult: r => {
         if (seed === SEEDS[0]) all.push(r)
         if (r.startedAt < fromMs || r.startedAt >= untilMs) return
