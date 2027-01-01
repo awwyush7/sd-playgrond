@@ -5,7 +5,7 @@ S = one cycle, M = two or three cycles.
 
 ## Week 1 — safety rails and one host
 
-- [ ] (S) CI: GitHub Actions workflow running `npm run lint`, `npm test`, `npm run build` on every PR.
+- [x] (S) CI: GitHub Actions workflow running `npm run lint`, `npm test`, `npm run build` on every PR.
 - [ ] (S) Hosting: once Ayush has pointed www.playwithsd.com at Vercel, remove `CNAME` and the Pages deploy. Blocked until he says the DNS change is done.
 - [ ] (S) Code-split the bundle below 500 KB: lazy-load the canvas and the drill views.
 - [ ] (S) Analytics: Vercel Web Analytics only (free, no new account), with events for drill start and drill solve.
