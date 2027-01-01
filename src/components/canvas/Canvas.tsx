@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
   ReactFlow,
-  Background,
-  BackgroundVariant,
   Controls,
   useReactFlow,
+  useStore,
   type NodeTypes,
   type Connection,
+  type FitViewOptions,
   type Node,
 } from '@xyflow/react'
 
@@ -19,6 +19,8 @@ import { useSimulationStore } from '../../stores/simulationStore'
 import { SystemNode } from '../nodes/SystemNode'
 import { PacketOverlay } from '../ui/PacketOverlay'
 import { SimObserver } from '../ui/SimObserver'
+import { LiveFloor } from '../drill/LiveFloor'
+import { TileWall } from '../system/TileWall'
 import { CanvasKey } from './CanvasKey'
 import { styleEdges } from './edgeStyles'
 
@@ -27,6 +29,15 @@ import type { NodeType, AppNode } from '../../types'
 // Registered once, outside of rendering
 const NODE_TYPES: NodeTypes = {
   client: SystemNode, gateway: SystemNode, 'load-balancer': SystemNode, service: SystemNode, cache: SystemNode, database: SystemNode,
+}
+
+const FRAME: FitViewOptions = { padding: 0.07, maxZoom: 1.3 }
+const FRAME_ABOVE_FLOOR: FitViewOptions = { padding: { left: '32px', right: '60px', top: '52px', bottom: '22%' }, maxZoom: 1.3 }
+
+// The tiles move and zoom together with the system that is mounted on them
+function CanvasWall() {
+  const [x, y, zoom] = useStore(s => s.transform)
+  return <TileWall x={x} y={y} zoom={zoom} />
 }
 
 // Inside a drill the system is fixed: nodes can be moved and read, but not added, removed or connected
@@ -54,7 +65,7 @@ export function Canvas({ locked }: { locked: boolean }) {
   const graphKey = nodes.length === 0 ? 'empty' : nodes[0].id
   const frameRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const refit = () => void fitView({ padding: 0.07, maxZoom: 1.3 })
+    const refit = () => void fitView(locked ? FRAME_ABOVE_FLOOR : FRAME)
     const timer = setTimeout(refit, 50)
     let size: DOMRectReadOnly | null = null
     const observer = new ResizeObserver(([entry]) => {
@@ -65,7 +76,7 @@ export function Canvas({ locked }: { locked: boolean }) {
     })
     if (frameRef.current) observer.observe(frameRef.current)
     return () => { clearTimeout(timer); observer.disconnect() }
-  }, [graphKey, fitView])
+  }, [graphKey, fitView, locked])
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
@@ -119,6 +130,8 @@ export function Canvas({ locked }: { locked: boolean }) {
       onDrop={locked ? undefined : handleDrop}
       onDragOver={locked ? undefined : handleDragOver}
     >
+      <CanvasWall />
+      {locked && <LiveFloor />}
       <ReactFlow
         nodes={nodes as AppNode[]}
         edges={styledEdges}
@@ -129,7 +142,7 @@ export function Canvas({ locked }: { locked: boolean }) {
         onNodeClick={handleNodeClick}
         onPaneClick={handlePaneClick}
         fitView
-        fitViewOptions={{ padding: 0.07, maxZoom: 1.3 }}
+        fitViewOptions={locked ? FRAME_ABOVE_FLOOR : FRAME}
         onNodeDragStart={checkpoint}
         deleteKeyCode={locked ? null : ['Delete', 'Backspace']}
         nodesConnectable={!locked}
@@ -141,13 +154,7 @@ export function Canvas({ locked }: { locked: boolean }) {
         proOptions={{ hideAttribution: true }}
         style={{ background: 'transparent' }}
       >
-        <Background
-          variant={BackgroundVariant.Dots}
-          gap={24}
-          size={1.5}
-          color="var(--line)"
-        />
-        <Controls showInteractive={false} position="bottom-right" className={locked ? 'max-md:!hidden' : ''} />
+        <Controls showInteractive={false} position={locked ? 'top-right' : 'bottom-right'} />
       </ReactFlow>
 
       {/* Packet animation canvas overlay */}

@@ -31,6 +31,7 @@ The site looks like the wall of a control room: one calm green surface with plat
 - Color only shows state: green works, amber is under strain (waiting, or a few failures), red fails. `nodeState` decides, and the words next to a lamp must agree with it. Nothing else is colored, not even node types or buttons.
 - Use the color names from `src/index.css` (`text-ink-2`, `bg-panel`, `border-line`, `fill-fail`). No fixed colors in components, so light and dark mode both keep working. Check every change in both.
 - Draw real data instead of decoration: outage strips, lines that are as thick as their traffic. No gradients, shadows for effect, emoji or illustrations.
+- Systems are mounted on `TileWall`, and a drill has its last minute of traffic along the bottom (`LiveFloor`). Fill empty space with something the system is really doing, or leave it empty.
 - Headings use `display` (wide Archivo), measurements on a system use `font-mono`. Text is 13px or larger, except the numbers on nodes.
 - State is always written in words as well, never shown by color alone.
 - It has to work at 390px wide, and on a phone held sideways. Below 78rem, drills use `DrillBoard` instead of the canvas.

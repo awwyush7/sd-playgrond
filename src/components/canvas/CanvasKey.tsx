@@ -6,7 +6,7 @@ const DOTS = [
 
 export function CanvasKey() {
   return (
-    <p className="absolute bottom-4 left-4 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-2 pointer-events-none">
+    <p className="absolute top-4 left-5 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-2 pointer-events-none">
       {DOTS.map(d => (
         <span key={d.text} className="flex items-center gap-1.5"><span className={`w-2.5 h-2.5 rounded-full ${d.color}`} />{d.text}</span>
       ))}

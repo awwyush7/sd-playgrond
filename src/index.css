@@ -10,6 +10,7 @@
  * page   the sheet that text sits on        ink, ink-2, ink-3   text, from strong to quiet
  * panel  the wall that systems are drawn on line, line-strong   borders
  * plate  things that lie on either of them  ok, warn, fail      marks; add -ink for text
+ * seam, tile                               the tiles of the wall, see TileWall
  */
 :root {
   color-scheme: light;
@@ -28,6 +29,10 @@
   --warn-ink: #835200;
   --fail: #db3b1d;
   --fail-ink: #b32a0e;
+  --seam: rgb(16 32 26 / 0.09);
+  --seam-light: rgb(255 255 255 / 0.42);
+  --tile-dark: rgb(16 32 26 / 0.022);
+  --tile-light: rgb(255 255 255 / 0.17);
 }
 
 :root[data-theme="dark"] {
@@ -47,6 +52,10 @@
   --warn-ink: #ebb350;
   --fail: #f0563a;
   --fail-ink: #ff8a70;
+  --seam: rgb(0 0 0 / 0.42);
+  --seam-light: rgb(232 240 234 / 0.055);
+  --tile-dark: rgb(0 0 0 / 0.13);
+  --tile-light: rgb(232 240 234 / 0.022);
 }
 
 @theme inline {
@@ -65,6 +74,10 @@
   --color-warn-ink: var(--warn-ink);
   --color-fail: var(--fail);
   --color-fail-ink: var(--fail-ink);
+  --color-seam: var(--seam);
+  --color-seam-light: var(--seam-light);
+  --color-tile-dark: var(--tile-dark);
+  --color-tile-light: var(--tile-light);
 
   --font-sans: "Archivo Variable", system-ui, sans-serif;
   --font-mono: "B612 Mono", ui-monospace, monospace;
