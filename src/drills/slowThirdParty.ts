@@ -7,7 +7,7 @@ export const slowThirdParty: Drill = {
   concept: 'Fan-out and tail latency',
   level: 'Hard',
   minutes: 8,
-  summary: 'Product pages take over a second. Our own services answer in under 100ms.',
+  summary: 'Product pages take over a second. Our own services answer in about 50ms.',
   alert: 'Product pages have been slow for 30 seconds, and some fail. Prices and Stock look normal on their dashboards. The courier whose API gives the delivery date says their service is slow today, with no fix in sight.',
   context: [
     'Product pages are loaded 200 times a second.',
@@ -42,14 +42,14 @@ export const slowThirdParty: Drill = {
     'Prices and Stock have to answer for the page to make sense. Whatever timeout you pick must leave them enough time.',
   ],
   debrief: {
-    cause: 'The Product page asked Prices, then Stock, then the courier, one after another. On a normal day that is about 300ms. Today the courier takes about a second, and much longer now and then. Each page held a worker for all of it, so at 200 pages a second the 200 workers ran out, pages queued, and the slowest ones hit the 3-second timeout.',
-    fix: 'Three changes. Ask all three at once, so a page waits for its slowest call instead of the sum. Give each call 250ms: enough for Prices and Stock, and a limit on what a slow courier can cost. And show the page without a delivery date when that call fails, but not without a price or a stock level. The courier is still slow; the page no longer waits for it.',
+    cause: 'The Product page asked Prices, then Stock, then the courier, one after another. On a normal day that adds up to about 250ms. Today the courier takes about a second, and much longer now and then. Each page held a worker for all of it, so at 200 pages a second the 200 workers ran out, pages queued, and the slowest ones hit the 3-second timeout.',
+    fix: 'Three changes. Ask all three at once, so a page waits for its slowest call instead of the sum. Give each call 250ms: enough for Prices and Stock, and a limit on what a slow courier can cost. And show the page without a delivery date when that call fails, but not without a price or a stock level. The courier is still slow, but a page now waits 250ms for it at most.',
     traps: [
       { tried: 'Only ask all at once', result: 'Pages now wait for the courier alone, which is still about a second.' },
-      { tried: 'A 250ms timeout, still one after another', result: 'Price and stock take about 100ms before the courier is even asked, so the slowest pages take over 300ms.' },
+      { tried: 'A 250ms timeout and no delivery date, still one after another', result: 'Price and stock take about 100ms before the courier is even asked, so a typical page already takes about 350ms.' },
       { tried: 'All at once with a 250ms timeout, but fail the page', result: 'Pages are fast again, and most of them are errors.' },
       { tried: 'All at once with a 100ms timeout', result: 'Every slow answer from Stock now fails the page. A page cannot be sold without a stock level.' },
-      { tried: 'More workers', result: 'Fewer pages queue, but each one still waits over a second.' },
+      { tried: 'More workers', result: 'No page has to queue for a worker any more, but each one still waits about a second.' },
     ],
     reading: { title: 'The Tail at Scale, by Jeffrey Dean and Luiz André Barroso', url: 'https://research.google/pubs/the-tail-at-scale/' },
   },

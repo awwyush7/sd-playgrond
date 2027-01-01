@@ -20,8 +20,6 @@ export function applyKnobs(drill: Drill, values: KnobValues): AppNode[] {
   })
 }
 
-// Replays the whole incident with the given settings. Every seed must meet the goal, so a fix
-// cannot pass on lucky traffic. The numbers reported are from the worst seed, the strip is from the first.
 export function applyEdgeKnobs(drill: Drill, values: KnobValues): AppEdge[] {
   return drill.graph.edges.map(edge => {
     const patch: Record<string, unknown> = {}
@@ -32,6 +30,8 @@ export function applyEdgeKnobs(drill: Drill, values: KnobValues): AppEdge[] {
   })
 }
 
+// Replays the whole incident with the given settings. Every seed must meet the goal, so a fix
+// cannot pass on lucky traffic. The numbers reported are from the worst seed, the strip is from the first.
 export function evaluate(drill: Drill, values: KnobValues): Verdict {
   const nodes = applyKnobs(drill, values)
   const edges = applyEdgeKnobs(drill, values)
