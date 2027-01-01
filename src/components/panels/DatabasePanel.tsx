@@ -15,7 +15,7 @@ export function DatabasePanel({ nodeId }: { nodeId: string }) {
 
   return (
     <div className="space-y-3">
-      <Field label="Query Latency (ms)">
+      <Field label="Time per query (ms)">
         <NumberInput
           defaultValue={cfg.queryLatencyMs}
           min={1}
@@ -24,7 +24,7 @@ export function DatabasePanel({ nodeId }: { nodeId: string }) {
         />
       </Field>
 
-      <Field label="Connection Pool Size">
+      <Field label="Connections">
         <NumberInput
           defaultValue={cfg.connectionPoolSize}
           min={1}
@@ -33,7 +33,7 @@ export function DatabasePanel({ nodeId }: { nodeId: string }) {
         />
       </Field>
 
-      <Field label="Max Throughput (req/s)">
+      <Field label="Most queries it can finish per second">
         <NumberInput
           defaultValue={cfg.maxThroughput}
           min={1}

@@ -120,6 +120,8 @@ export function BaseNode({
             <MetricItem label="P99" value={`${metrics.p99Latency}ms`} />
             {metrics.capacity > 0 && <MetricItem label="WAIT" value={metrics.queueDepth} />}
             {metrics.capacity > 0 && <MetricItem label="BUSY" value={`${metrics.busy}/${metrics.capacity}`} />}
+            {metrics.hitRate !== undefined && <MetricItem label="HIT" value={`${Math.floor(metrics.hitRate)}%`} />}
+            {metrics.breaker && <div className="col-span-2"><MetricItem label="BREAKER" value={metrics.breaker} /></div>}
           </div>
         )}
       </div>

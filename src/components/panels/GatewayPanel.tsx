@@ -1,6 +1,6 @@
 import { useGraphStore } from '../../stores/graphStore'
 import type { GatewayConfig, RoutingRule, HttpMethod } from '../../types'
-import { Field, TextInput } from './ClientPanel'
+import { FieldSet, TextInput } from './ClientPanel'
 import { nanoid } from 'nanoid'
 
 const METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH']
@@ -42,16 +42,16 @@ export function GatewayPanel({ nodeId }: { nodeId: string }) {
 
   return (
     <div className="space-y-3">
-      <Field label={`Routing Rules (${cfg.rules.length})`}>
+      <FieldSet label={`Routing Rules (${cfg.rules.length})`}>
         {availableTargets.length === 0 && (
-          <div className="rounded-lg border border-yellow-500/20 bg-yellow-500/5 p-2.5 text-[10px] text-yellow-400/70 font-mono leading-relaxed">
+          <div className="rounded-lg border border-yellow-500/20 bg-yellow-500/5 p-2.5 text-[12px] text-yellow-400/70 font-mono leading-relaxed">
             ← Draw an edge from this gateway to a downstream node first
           </div>
         )}
         {availableTargets.length > 0 && cfg.rules.length === 0 && (
           <div className="rounded-lg border border-red-500/25 bg-red-500/5 p-2.5 space-y-1">
-            <p className="text-[10px] text-red-400/80 font-semibold">No routing rules</p>
-            <p className="text-[10px] text-white/55 leading-relaxed">Every incoming request will be dropped. Add at least one rule to forward traffic.</p>
+            <p className="text-[12px] text-red-400/80 font-semibold">No routing rules</p>
+            <p className="text-[12px] text-white/55 leading-relaxed">Every incoming request will be dropped. Add at least one rule to forward traffic.</p>
           </div>
         )}
 
@@ -69,7 +69,7 @@ export function GatewayPanel({ nodeId }: { nodeId: string }) {
                   <select
                     value={rule.method}
                     onChange={e => updateRule(rule.id, { method: e.target.value as HttpMethod })}
-                    className="bg-white/5 border border-white/10 rounded px-1.5 py-1 text-[10px] font-mono text-violet-300 focus:outline-none focus:border-white/30 flex-shrink-0"
+                    className="bg-white/5 border border-white/10 rounded px-1.5 py-1 text-[12px] font-mono text-violet-300 focus:outline-none focus:border-white/30 flex-shrink-0"
                   >
                     {METHODS.map(m => (
                       <option key={m} value={m} className="bg-[#1a1a24]">{m}</option>
@@ -92,11 +92,11 @@ export function GatewayPanel({ nodeId }: { nodeId: string }) {
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] text-white/55 font-mono flex-shrink-0">→</span>
+                  <span className="text-[12px] text-white/55 font-mono flex-shrink-0">→</span>
                   <select
                     value={rule.targetNodeId}
                     onChange={e => updateRule(rule.id, { targetNodeId: e.target.value })}
-                    className="flex-1 bg-white/5 border border-white/10 rounded px-1.5 py-1 text-[10px] font-mono text-white/70 focus:outline-none focus:border-white/30"
+                    className="flex-1 bg-white/5 border border-white/10 rounded px-1.5 py-1 text-[12px] font-mono text-white/70 focus:outline-none focus:border-white/30"
                   >
                     {availableTargets.map(t => (
                       <option key={t.id} value={t.id} className="bg-[#1a1a24]">
@@ -118,11 +118,11 @@ export function GatewayPanel({ nodeId }: { nodeId: string }) {
         <button
           onClick={addRule}
           disabled={availableTargets.length === 0}
-          className="w-full mt-1 py-1.5 rounded-lg border border-dashed border-white/20 text-[10px] text-white/55 hover:border-violet-400/40 hover:text-violet-400 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+          className="w-full mt-1 py-1.5 rounded-lg border border-dashed border-white/20 text-[12px] text-white/55 hover:border-violet-400/40 hover:text-violet-400 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
         >
           + Add Rule
         </button>
-      </Field>
+      </FieldSet>
     </div>
   )
 }

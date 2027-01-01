@@ -34,13 +34,13 @@ export function LearnPanel({ nodeType }: Props) {
     <div className="space-y-4 pb-4">
 
       {/* Tagline */}
-      <p className="text-[11px] text-white/60 leading-relaxed">
+      <p className="text-[13px] text-white/60 leading-relaxed">
         {content.tagline}
       </p>
 
       {/* Why section */}
       <Section label="Why it exists" color={color}>
-        <p className="text-[10.5px] text-white/65 leading-relaxed">
+        <p className="text-[13px] text-white/65 leading-relaxed">
           {content.why}
         </p>
       </Section>
@@ -55,13 +55,13 @@ export function LearnPanel({ nodeType }: Props) {
       >
         {content.insightLabel && (
           <span
-            className="inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded mb-1.5"
+            className="inline-block text-[12px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded mb-1.5"
             style={{ background: `${color}22`, color }}
           >
             {content.insightLabel}
           </span>
         )}
-        <p className="text-[10px] leading-relaxed" style={{ color: `${color}cc` }}>
+        <p className="text-[12px] leading-relaxed" style={{ color: `${color}cc` }}>
           {content.insight}
         </p>
       </div>
@@ -73,7 +73,7 @@ export function LearnPanel({ nodeType }: Props) {
             <button
               key={c.label}
               onClick={() => setExpandedConcept(expandedConcept === c.label ? null : c.label)}
-              className="text-[10px] px-2 py-1 rounded-lg border transition-all duration-150 text-left"
+              className="text-[12px] px-2 py-1 rounded-lg border transition-all duration-150 text-left"
               style={
                 expandedConcept === c.label
                   ? { background: `${color}20`, borderColor: `${color}50`, color }
@@ -87,7 +87,7 @@ export function LearnPanel({ nodeType }: Props) {
         {/* Expanded concept explanation */}
         {expandedConcept && (
           <div
-            className="mt-2 rounded-lg p-2.5 text-[10px] leading-relaxed border"
+            className="mt-2 rounded-lg p-2.5 text-[12px] leading-relaxed border"
             style={{
               background: `${color}0a`,
               borderColor: `${color}20`,
@@ -105,7 +105,7 @@ export function LearnPanel({ nodeType }: Props) {
           {content.realWorld.map(item => (
             <span
               key={item}
-              className="text-[10px] px-1.5 py-0.5 rounded bg-white/[0.05] text-white/55 border border-white/[0.07]"
+              className="text-[12px] px-1.5 py-0.5 rounded bg-white/[0.05] text-white/55 border border-white/[0.07]"
             >
               {item}
             </span>
@@ -126,10 +126,10 @@ export function LearnPanel({ nodeType }: Props) {
             >
               <ExternalIcon />
               <div className="min-w-0 flex-1">
-                <p className="text-[10px] text-white/65 group-hover:text-white/85 transition-colors leading-snug">
+                <p className="text-[12px] text-white/65 group-hover:text-white/85 transition-colors leading-snug">
                   {r.title}
                 </p>
-                <p className="text-[10px] text-white/55 font-mono">{r.source}</p>
+                <p className="text-[12px] text-white/55 font-mono">{r.source}</p>
               </div>
             </a>
           ))}
@@ -145,7 +145,7 @@ function Section({ label, color, children }: { label: string; color: string; chi
     <div>
       <div className="flex items-center gap-2 mb-2">
         <div className="w-1 h-3 rounded-full flex-shrink-0" style={{ background: color }} />
-        <span className="text-[10px] font-semibold uppercase tracking-widest text-white/55">{label}</span>
+        <span className="text-[12px] font-semibold uppercase tracking-widest text-white/55">{label}</span>
       </div>
       {children}
     </div>

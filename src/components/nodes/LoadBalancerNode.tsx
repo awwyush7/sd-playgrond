@@ -1,5 +1,5 @@
 import type { NodeProps } from '@xyflow/react'
-import type { AppNode, LoadBalancerConfig } from '../../types'
+import type { AppNode, LBAlgorithm, LoadBalancerConfig } from '../../types'
 import { useGraphStore, EMPTY_ERRORS } from '../../stores/graphStore'
 import { BaseNode } from './BaseNode'
 
@@ -11,6 +11,10 @@ const LBIcon = () => (
     <path d="M8.59 13.51l6.83 3.98M15.41 10.49L8.59 6.51" />
   </svg>
 )
+
+const ALGORITHM_NAMES: Record<LBAlgorithm, string> = {
+  'round-robin': 'round robin', 'least-connections': 'least conn.', 'key-hash': 'by key',
+}
 
 export function LoadBalancerNode({ id, data, selected }: NodeProps<AppNode>) {
   const validationErrors = useGraphStore(s => s.validationErrorsByNodeId.get(id) ?? EMPTY_ERRORS)
@@ -29,11 +33,11 @@ export function LoadBalancerNode({ id, data, selected }: NodeProps<AppNode>) {
       validationErrors={validationErrors}
     >
       <div className="mt-1 flex flex-col gap-0.5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <span className="text-[10px] text-white/55 font-mono">Algo</span>
-          <span className="text-[10px] text-orange-300/70 font-mono">{cfg.algorithm}</span>
+          <span className="text-[10px] text-white/70 font-mono">{ALGORITHM_NAMES[cfg.algorithm]}</span>
         </div>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <span className="text-[10px] text-white/55 font-mono">Targets</span>
           <span className="text-[10px] text-white/70 font-mono">{targetCount}</span>
         </div>

@@ -77,22 +77,15 @@ interface GraphState {
   selectedNodeId: string | null
   validationErrors: ValidationError[]
   validationErrorsByNodeId: Map<string, ValidationError[]>
+  // Undo history. Only kept while the builder is open, so drills never end up in it.
+  recording: boolean
+  past: Snapshot[]
+  future: Snapshot[]
 }
 
-export interface SavedGraph {
-  name: string
-  savedAt: number
-  data: string  // serialized (same format as URL param)
-}
+const HISTORY_LIMIT = 100
 
-const LS_KEY = 'sd-playground-saved'
-
-function readSaved(): SavedGraph[] {
-  try { return JSON.parse(localStorage.getItem(LS_KEY) ?? '[]') } catch { return [] }
-}
-function writeSaved(graphs: SavedGraph[]) {
-  localStorage.setItem(LS_KEY, JSON.stringify(graphs))
-}
+interface Snapshot { nodes: AppNode[]; edges: AppEdge[] }
 
 interface GraphActions {
   addNode: (nodeType: NodeType, position: XYPosition) => string
@@ -105,16 +98,20 @@ interface GraphActions {
   onEdgesChange: (changes: EdgeChange<AppEdge>[]) => void
   onConnect: (connection: Connection) => void
   serializeToURL: () => string
-  loadFromURL: (param: string) => void
+  loadFromURL: (param: string) => boolean  // false when the data is damaged
   resetGraph: () => void
   setGraph: (nodes: AppNode[], edges: AppEdge[]) => void
-  saveToLocal: (name: string) => void
-  loadFromLocal: (index: number) => void
-  deleteSaved: (index: number) => void
-  listSaved: () => SavedGraph[]
+  checkpoint: () => void   // remembers the graph as it is now, as one undo step
+  undo: () => void
+  redo: () => void
+  setRecording: (recording: boolean) => void
 }
 
 export type GraphStore = GraphState & GraphActions
+
+// One action can change the store many times, such as a template that adds seven nodes. Everything
+// that happens before the next turn of the event loop becomes a single undo step.
+let stepOpen = false
 
 export const useGraphStore = create<GraphStore>()(
   subscribeWithSelector((set, get) => ({
@@ -123,8 +120,42 @@ export const useGraphStore = create<GraphStore>()(
     selectedNodeId: null,
     validationErrors: [],
     validationErrorsByNodeId: new Map(),
+    recording: false,
+    past: [],
+    future: [],
+
+    checkpoint: () => {
+      const { recording, past, nodes, edges } = get()
+      if (!recording || stepOpen) return
+      stepOpen = true
+      setTimeout(() => { stepOpen = false }, 0)
+      set({ past: [...past.slice(1 - HISTORY_LIMIT), { nodes, edges }], future: [] })
+    },
+
+    undo: () => {
+      const { past, future, nodes, edges } = get()
+      const previous = past.at(-1)
+      if (!previous) return
+      set({
+        ...previous, past: past.slice(0, -1), future: [...future, { nodes, edges }],
+        selectedNodeId: null, ...runValidation(previous.nodes, previous.edges),
+      })
+    },
+
+    redo: () => {
+      const { past, future, nodes, edges } = get()
+      const next = future.at(-1)
+      if (!next) return
+      set({
+        ...next, past: [...past, { nodes, edges }], future: future.slice(0, -1),
+        selectedNodeId: null, ...runValidation(next.nodes, next.edges),
+      })
+    },
+
+    setRecording: recording => set({ recording, past: [], future: [] }),
 
     addNode: (nodeType, position) => {
+      get().checkpoint()
       const id = nanoid(8)
       const existingCount = get().nodes.filter(n => n.data.nodeType === nodeType).length
       const newNode: AppNode = {
@@ -146,6 +177,7 @@ export const useGraphStore = create<GraphStore>()(
     },
 
     removeNode: (id) => {
+      get().checkpoint()
       set(state => {
         const nodes = state.nodes.filter(n => n.id !== id)
         const edges = state.edges.filter(e => e.source !== id && e.target !== id)
@@ -166,6 +198,7 @@ export const useGraphStore = create<GraphStore>()(
     },
 
     updateNodeConfig: (id, config) => {
+      get().checkpoint()
       set(state => {
         const nodes = state.nodes.map(n =>
           n.id === id ? { ...n, data: { ...n.data, config } } : n
@@ -183,6 +216,8 @@ export const useGraphStore = create<GraphStore>()(
     },
 
     updateNodeLabel: (id, label) => {
+      if (get().nodes.find(n => n.id === id)?.data.label === label) return
+      get().checkpoint()
       set(state => ({
         nodes: state.nodes.map(n =>
           n.id === id ? { ...n, data: { ...n.data, label } } : n
@@ -193,6 +228,7 @@ export const useGraphStore = create<GraphStore>()(
     setSelectedNode: (id) => set({ selectedNodeId: id }),
 
     onNodesChange: (changes) => {
+      if (changes.some(c => c.type === 'remove')) get().checkpoint()
       set(state => {
         const nodes = applyNodeChanges(changes, state.nodes)
         return { nodes, ...runValidation(nodes, state.edges) }
@@ -200,6 +236,7 @@ export const useGraphStore = create<GraphStore>()(
     },
 
     onEdgesChange: (changes) => {
+      if (changes.some(c => c.type === 'remove')) get().checkpoint()
       set(state => {
         const edges = applyEdgeChanges(changes, state.edges)
         const nodes = state.nodes.map(n => {
@@ -215,6 +252,7 @@ export const useGraphStore = create<GraphStore>()(
     },
 
     onConnect: (connection) => {
+      get().checkpoint()
       set(state => {
         const duplicate = state.edges.some(
           e => e.source === connection.source && e.target === connection.target
@@ -260,17 +298,21 @@ export const useGraphStore = create<GraphStore>()(
     loadFromURL: (param) => {
       try {
         const { nodes, edges } = deserializeGraph(param)
+        get().checkpoint()
         set({ nodes, edges, selectedNodeId: null, ...runValidation(nodes, edges) })
+        return true
       } catch {
-        console.error('Failed to load graph from URL')
+        return false
       }
     },
 
     setGraph: (nodes, edges) => {
+      get().checkpoint()
       set({ nodes, edges, selectedNodeId: null, ...runValidation(nodes, edges) })
     },
 
     resetGraph: () => {
+      get().checkpoint()
       set({
         nodes: [],
         edges: [],
@@ -279,36 +321,5 @@ export const useGraphStore = create<GraphStore>()(
         selectedNodeId: null,
       })
     },
-
-    saveToLocal: (name) => {
-      const { nodes, edges } = get()
-      const data = serializeGraph(nodes, edges)
-      const graphs = readSaved()
-      const existing = graphs.findIndex(g => g.name === name)
-      const entry: SavedGraph = { name, savedAt: Date.now(), data }
-      if (existing >= 0) graphs[existing] = entry
-      else graphs.push(entry)
-      writeSaved(graphs)
-    },
-
-    loadFromLocal: (index) => {
-      const graphs = readSaved()
-      const entry = graphs[index]
-      if (!entry) return
-      try {
-        const { nodes, edges } = deserializeGraph(entry.data)
-        set({ nodes, edges, selectedNodeId: null, ...runValidation(nodes, edges) })
-      } catch {
-        console.error('Failed to load saved graph')
-      }
-    },
-
-    deleteSaved: (index) => {
-      const graphs = readSaved()
-      graphs.splice(index, 1)
-      writeSaved(graphs)
-    },
-
-    listSaved: () => readSaved(),
   }))
 )

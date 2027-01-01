@@ -1,359 +1,206 @@
-import { useState, useRef, useEffect } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { TEMPLATES } from '../../data/templateList'
 import { useGraphStore } from '../../stores/graphStore'
+import { NAME_LIMIT, useSavedStore, type SavedSystem } from '../../stores/savedStore'
 import { useSimulationStore } from '../../stores/simulationStore'
-import { loadTemplate, TEMPLATES } from '../../utils/templates'
+import type { NodeType } from '../../types'
 import { cn } from '../../utils/cn'
-import type { SavedGraph } from '../../stores/graphStore'
+import { loadTemplate } from '../../utils/templates'
+import { PALETTE_ITEMS } from './paletteItems'
 
-// ─── Icons ───────────────────────────────────────────────────────────────────
+const SPEEDS = [0.5, 1, 3]
 
-const PlayIcon     = () => <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3" /></svg>
-const StopIcon     = () => <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="18" height="18" rx="2" /></svg>
-const InspectIcon  = () => <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35M11 8v3l2 2" /></svg>
-const ShareIcon    = () => <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.59 13.51l6.83 3.98M15.41 10.49L8.59 6.51" /></svg>
-const TrashIcon    = () => <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg>
-const ChevronIcon  = () => <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M6 9l6 6 6-6" /></svg>
-const SaveIcon     = () => <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z" /><polyline points="17 21 17 13 7 13 7 21" /><polyline points="7 3 7 8 15 8" /></svg>
-const LayersIcon   = () => <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polygon points="12 2 2 7 12 12 22 7 12 2" /><polyline points="2 17 12 22 22 17" /><polyline points="2 12 12 17 22 12" /></svg>
-const WarnIcon     = () => <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10" /><path d="M12 7v6M12 17v.5" stroke="white" strokeWidth="2" fill="none" strokeLinecap="round" /></svg>
+export function Toolbar({ onAdd }: { onAdd: (type: NodeType) => void }) {
+  const status = useSimulationStore(s => s.status)
+  const { startSimulation, stopSimulation, startInspect, exitInspect, setSimSpeed } = useSimulationStore.getState()
+  const speed = useSimulationStore(s => s.simSpeed)
 
-// ─── Dropdown helper ─────────────────────────────────────────────────────────
+  const errors = useGraphStore(s => s.validationErrors).filter(e => e.type === 'error')
+  const empty = useGraphStore(s => s.nodes.length === 0)
+  const canUndo = useGraphStore(s => s.past.length > 0)
+  const canRedo = useGraphStore(s => s.future.length > 0)
+  const { undo, redo, resetGraph } = useGraphStore.getState()
 
-function useDropdown() {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    function handle(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', handle)
-    return () => document.removeEventListener('mousedown', handle)
-  }, [open])
-  return { open, setOpen, ref }
-}
+  const running = status === 'running'
+  const inspecting = status === 'inspecting'
+  const canRun = !empty && errors.length === 0
 
-// ─── Toolbar ─────────────────────────────────────────────────────────────────
-
-export function Toolbar() {
-  const validationErrors = useGraphStore(s => s.validationErrors)
-  const resetGraph       = useGraphStore(s => s.resetGraph)
-  const serializeToURL   = useGraphStore(s => s.serializeToURL)
-  const saveToLocal      = useGraphStore(s => s.saveToLocal)
-  const loadFromLocal    = useGraphStore(s => s.loadFromLocal)
-  const deleteSaved      = useGraphStore(s => s.deleteSaved)
-  const listSaved        = useGraphStore(s => s.listSaved)
-  const nodeCount        = useGraphStore(s => s.nodes.length)
-
-  const status           = useSimulationStore(s => s.status)
-  const startSimulation  = useSimulationStore(s => s.startSimulation)
-  const stopSimulation   = useSimulationStore(s => s.stopSimulation)
-  const startInspect     = useSimulationStore(s => s.startInspect)
-  const exitInspect      = useSimulationStore(s => s.exitInspect)
-  const simSpeed         = useSimulationStore(s => s.simSpeed)
-  const setSimSpeed      = useSimulationStore(s => s.setSimSpeed)
-
-  const { ref: templateRef, ...templateDD } = useDropdown()
-  const { ref: saveRef, ...saveDD } = useDropdown()
-
-  const [shareToast, setShareToast] = useState(false)
-  const [savePrompt, setSavePrompt] = useState(false)
-  const [saveName, setSaveName]     = useState('')
-  const [savedGraphs, setSavedGraphs] = useState<SavedGraph[]>(listSaved)
-
-  const errorCount = validationErrors.filter(e => e.type === 'error').length
-  const isRunning  = status === 'running'
-  const isInspect  = status === 'inspecting'
-  const isActive   = isRunning || isInspect
-  const canRun     = errorCount === 0 && nodeCount > 0
-
-  const blockReasons = validationErrors.filter(e => e.type === 'error').map(e => e.message).slice(0, 3)
-
-  async function handleShare() {
-    const param = serializeToURL()
-    const url = `${window.location.origin}${window.location.pathname}?g=${param}`
-    try {
-      await navigator.clipboard.writeText(url)
-      setShareToast(true)
-      setTimeout(() => setShareToast(false), 2000)
-    } catch {
-      window.prompt('Copy this URL:', url)
-    }
+  function replaceCanvas(change: () => void) {
+    if (status !== 'idle') stopSimulation()
+    change()
   }
-
-  function handleRunToggle() {
-    if (isRunning) stopSimulation()
-    else if (canRun) startSimulation()
-  }
-
-  function handleInspectToggle() {
-    if (isInspect) exitInspect()
-    else if (canRun && !isRunning) startInspect()
-  }
-
-  function handleSave() {
-    const name = saveName.trim() || `Graph ${new Date().toLocaleTimeString()}`
-    saveToLocal(name)
-    setSaveName('')
-    setSavePrompt(false)
-    setSavedGraphs(listSaved())
-  }
-
-  const SPEEDS = [
-    { label: '0.5×', value: 0.5, hint: 'Half speed' },
-    { label: '1×',   value: 1,   hint: 'Real time' },
-    { label: '3×',   value: 3,   hint: 'Three times faster' },
-  ]
 
   return (
-    <div className="relative flex items-center gap-1 h-11 px-3 max-md:overflow-x-auto border-b border-white/[0.06] bg-[#0e0f12] flex-shrink-0 z-20">
-      {/* Brand */}
-      <div className="flex items-center gap-2 mr-1.5 select-none flex-shrink-0">
-        <div className="w-6 h-6 rounded-md border border-white/20 flex items-center justify-center text-white/80">
-          <LayersIcon />
+    <div role="toolbar" aria-label="Builder" className="flex items-center gap-1 h-12 px-3 border-b border-white/10 flex-shrink-0 max-md:overflow-x-auto">
+      <Tool onClick={running ? stopSimulation : () => startSimulation()} disabled={!running && !canRun} look="primary">
+        {running ? 'Stop' : 'Run'}
+      </Tool>
+      <Tool onClick={inspecting ? exitInspect : startInspect} disabled={!inspecting && (!canRun || running)} pressed={inspecting} title="Follow one request step by step">
+        {inspecting ? 'Stop inspecting' : 'Inspect'}
+      </Tool>
+      {running && (
+        <div role="group" aria-label="Speed" className="flex items-center ml-1">
+          {SPEEDS.map(s => <Tool key={s} onClick={() => setSimSpeed(s)} pressed={speed === s} title={`${s} seconds of traffic per second`}>{s}×</Tool>)}
         </div>
-        <span className="text-[13px] font-semibold text-white/70 tracking-tight hidden sm:block">SD Playground</span>
-      </div>
-
-      <div className="w-px h-4 bg-white/10 mx-1" />
-
-      {/* Templates dropdown */}
-      <div className="relative" ref={templateRef}>
-        <Btn onClick={() => templateDD.setOpen(o => !o)} variant="ghost">
-          <LayersIcon />
-          <span>Templates</span>
-          <ChevronIcon />
-        </Btn>
-        {templateDD.open && (
-          <div className="absolute top-full left-0 mt-1.5 w-72 bg-[#13131f] border border-white/10 rounded-xl shadow-2xl z-50 overflow-hidden">
-            <p className="text-[10px] text-white/55 uppercase tracking-widest font-mono px-3 pt-2.5 pb-1">Architectures</p>
-            {TEMPLATES.filter(t => t.badge !== 'Scenario').map(t => (
-              <button
-                key={t.id}
-                onClick={() => {
-                  if (isActive) stopSimulation()
-                  loadTemplate(t.id)
-                  templateDD.setOpen(false)
-                }}
-                className="w-full text-left px-3 py-2 hover:bg-white/[0.05] transition-colors flex items-start gap-2.5"
-              >
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[12px] text-white/80 font-medium">{t.name}</span>
-                    <span className={cn(
-                      'text-[10px] px-1.5 py-0.5 rounded font-mono uppercase tracking-wide',
-                      t.badge === 'Beginner'     && 'bg-emerald-500/15 text-emerald-400',
-                      t.badge === 'Intermediate' && 'bg-blue-500/15 text-blue-400',
-                      t.badge === 'Advanced'     && 'bg-violet-500/15 text-violet-400',
-                    )}>{t.badge}</span>
-                  </div>
-                  <p className="text-[10px] text-white/55 font-mono mt-0.5 truncate">{t.description}</p>
-                </div>
-              </button>
-            ))}
-            <div className="border-t border-white/[0.06] mt-1">
-              <p className="text-[10px] text-white/55 uppercase tracking-widest font-mono px-3 pt-2.5 pb-1">Failure Scenarios</p>
-              {TEMPLATES.filter(t => t.badge === 'Scenario').map(t => (
-                <button
-                  key={t.id}
-                  onClick={() => {
-                    if (isActive) stopSimulation()
-                    loadTemplate(t.id)
-                    templateDD.setOpen(false)
-                  }}
-                  className="w-full text-left px-3 py-2 hover:bg-white/[0.05] transition-colors flex items-start gap-2.5"
-                >
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[12px] text-white/80 font-medium">{t.name}</span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded font-mono uppercase tracking-wide bg-orange-500/15 text-orange-400">{t.badge}</span>
-                    </div>
-                    <p className="text-[10px] text-white/55 font-mono mt-0.5 truncate">{t.description}</p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div className="w-px h-4 bg-white/10 mx-1" />
-
-      {/* Run / Stop */}
-      <div className="relative group">
-        <Btn onClick={handleRunToggle} disabled={!isRunning && !canRun} variant={isRunning ? 'danger' : 'primary'}>
-          {isRunning ? <StopIcon /> : <PlayIcon />}
-          <span>{isRunning ? 'Stop' : 'Run'}</span>
-          {!isRunning && errorCount > 0 && (
-            <span className="w-4 h-4 rounded-full bg-red-500/80 text-[10px] font-bold flex items-center justify-center flex-shrink-0">
-              {errorCount}
-            </span>
-          )}
-        </Btn>
-        {!isRunning && !canRun && blockReasons.length > 0 && (
-          <div className="absolute top-full left-0 mt-2 w-64 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">
-            <div className="bg-[#1a1a2a] border border-red-500/20 rounded-xl p-3 shadow-xl">
-              <p className="text-[10px] text-red-400 font-semibold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                <WarnIcon /> Blocking issues
-              </p>
-              <div className="space-y-1">
-                {blockReasons.map((msg, i) => (
-                  <p key={i} className="text-[10px] text-white/65 font-mono leading-relaxed">• {msg}</p>
-                ))}
-              </div>
-              <p className="text-[10px] text-white/55 mt-2 border-t border-white/[0.06] pt-2">
-                Fix in the config panel, or load a Template
-              </p>
-            </div>
-          </div>
-        )}
-        {!isRunning && nodeCount === 0 && (
-          <div className="absolute top-full left-0 mt-2 w-52 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">
-            <div className="bg-[#1a1a2a] border border-white/10 rounded-xl p-3 shadow-xl">
-              <p className="text-[10px] text-white/55 font-mono">Drag components onto the canvas, or pick a Template to get started</p>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Inspect */}
-      <Btn onClick={handleInspectToggle} disabled={!isInspect && (!canRun || isRunning)} variant={isInspect ? 'warning' : 'ghost'}>
-        <InspectIcon />
-        <span>{isInspect ? 'Exit Inspect' : 'Inspect'}</span>
-      </Btn>
-
-      {/* Speed control — only visible when running */}
-      {isRunning && (
-        <>
-          <div className="w-px h-4 bg-white/10 mx-1" />
-          <div className="flex items-center gap-1 bg-white/[0.04] rounded-lg px-1 py-1 border border-white/[0.07]">
-            {SPEEDS.map(s => (
-              <button
-                key={s.value}
-                onClick={() => setSimSpeed(s.value)}
-                title={s.hint}
-                className={cn(
-                  'px-2 py-0.5 rounded text-[10px] font-mono transition-all',
-                  simSpeed === s.value
-                    ? 'bg-white/15 text-white/90'
-                    : 'text-white/55 hover:text-white/60 hover:bg-white/[0.05]'
-                )}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-        </>
+      )}
+      {!running && !empty && errors.length > 0 && (
+        <p className="text-[13px] text-orange-200 ml-2 truncate max-w-[420px] max-md:hidden" title={errors.map(e => e.message).join('\n')}>
+          Cannot run yet: {errors[0].message}{errors.length > 1 && ` (and ${errors.length - 1} more)`}
+        </p>
       )}
 
-      <div className="flex-1" />
-
-      {/* Save / Load */}
-      <div className="relative" ref={saveRef}>
-        <Btn onClick={() => { setSavedGraphs(listSaved()); saveDD.setOpen(o => !o) }} variant="ghost" disabled={nodeCount === 0 && savedGraphs.length === 0}>
-          <SaveIcon />
-          <span>Saved</span>
-          <ChevronIcon />
-        </Btn>
-        {saveDD.open && (
-          <div className="absolute top-full right-0 mt-1.5 w-60 bg-[#13131f] border border-white/10 rounded-xl shadow-2xl z-50 overflow-hidden">
-            {/* Save current */}
-            {nodeCount > 0 && (
-              <div className="p-2.5 border-b border-white/[0.06]">
-                {savePrompt ? (
-                  <div className="flex gap-1.5">
-                    <input
-                      autoFocus
-                      value={saveName}
-                      onChange={e => setSaveName(e.target.value)}
-                      onKeyDown={e => { if (e.key === 'Enter') handleSave(); if (e.key === 'Escape') setSavePrompt(false) }}
-                      placeholder="Graph name…"
-                      className="flex-1 bg-white/[0.06] border border-white/10 rounded-lg px-2 py-1 text-[11px] text-white/80 placeholder-white/25 focus:outline-none focus:border-violet-500/50"
-                    />
-                    <button onClick={handleSave} className="px-2 py-1 bg-violet-600/60 hover:bg-violet-600/80 text-white/90 rounded-lg text-[10px] font-medium transition-colors">Save</button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => setSavePrompt(true)}
-                    className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-white/[0.05] text-[11px] text-white/55 hover:text-white/80 transition-colors flex items-center gap-2"
-                  >
-                    <SaveIcon /> Save current graph…
-                  </button>
-                )}
-              </div>
-            )}
-
-            {/* Saved list */}
-            {savedGraphs.length === 0 ? (
-              <p className="text-[10px] text-white/55 font-mono text-center py-4">No saved graphs yet</p>
-            ) : (
-              <div className="max-h-52 overflow-y-auto">
-                <p className="text-[10px] text-white/55 uppercase tracking-widest font-mono px-3 pt-2 pb-1">Your Graphs</p>
-                {savedGraphs.map((g, i) => (
-                  <div key={i} className="flex items-center gap-1 px-2 py-1 hover:bg-white/[0.04] group">
-                    <button
-                      onClick={() => { loadFromLocal(i); saveDD.setOpen(false); if (isActive) stopSimulation() }}
-                      className="flex-1 text-left"
-                    >
-                      <p className="text-[11px] text-white/70 font-medium">{g.name}</p>
-                      <p className="text-[10px] text-white/55 font-mono">
-                        {new Date(g.savedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                      </p>
-                    </button>
-                    <button
-                      onClick={() => { deleteSaved(i); setSavedGraphs(listSaved()) }}
-                      className="opacity-0 group-hover:opacity-100 text-white/55 hover:text-red-400 transition-all p-1"
-                      title="Delete"
-                    >
-                      <TrashIcon />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+      <div className="ml-auto flex items-center gap-1">
+        <div className="md:hidden">
+          <Menu label="Add">{close => PALETTE_ITEMS.map(item => (
+            <MenuItem key={item.type} title={item.label} detail={item.description} onClick={() => { onAdd(item.type); close() }} />
+          ))}</Menu>
+        </div>
+        <Menu label="Templates">{close => TEMPLATES.map(t => (
+          <MenuItem key={t.id} title={t.name} detail={t.description} onClick={() => { replaceCanvas(() => loadTemplate(t.id)); close() }} />
+        ))}</Menu>
+        <Menu label="Saved">{close => <SavedMenu close={close} replaceCanvas={replaceCanvas} />}</Menu>
+        <ShareButton disabled={empty} />
+        <Divider />
+        <Tool onClick={() => replaceCanvas(undo)} disabled={!canUndo}>Undo</Tool>
+        <Tool onClick={() => replaceCanvas(redo)} disabled={!canRedo}>Redo</Tool>
+        <Tool onClick={() => replaceCanvas(resetGraph)} disabled={empty}>Clear</Tool>
       </div>
-
-      {/* Share */}
-      <Btn onClick={handleShare} variant="ghost" disabled={nodeCount === 0}>
-        <ShareIcon />
-        <span>{shareToast ? 'Copied!' : 'Share'}</span>
-      </Btn>
-
-      {/* Clear */}
-      <Btn onClick={() => { if (isActive) stopSimulation(); resetGraph() }} variant="ghost" disabled={nodeCount === 0}>
-        <TrashIcon />
-        <span>Clear</span>
-      </Btn>
     </div>
   )
 }
 
-// ─── Tiny button primitive ────────────────────────────────────────────────────
-
-interface BtnProps {
-  onClick: () => void
-  disabled?: boolean
-  variant?: 'primary' | 'ghost' | 'danger' | 'warning'
-  children: React.ReactNode
+function ShareButton({ disabled }: { disabled: boolean }) {
+  const [copied, setCopied] = useState(false)
+  async function share() {
+    const url = `${window.location.origin}/?g=${useGraphStore.getState().serializeToURL()}`
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      window.prompt('Copy this link:', url)
+    }
+  }
+  return <Tool onClick={share} disabled={disabled} title="Copy a link that contains this system"><span aria-live="polite">{copied ? 'Link copied' : 'Share'}</span></Tool>
 }
 
-function Btn({ onClick, disabled, variant = 'ghost', children }: BtnProps) {
+function SavedMenu({ close, replaceCanvas }: { close: () => void; replaceCanvas: (change: () => void) => void }) {
+  const systems = useSavedStore(s => s.systems)
+  const { save, remove } = useSavedStore.getState()
+  const empty = useGraphStore(s => s.nodes.length === 0)
+  const [name, setName] = useState('')
+  const [problem, setProblem] = useState<string | null>(null)
+  const replaces = systems.some(s => s.name === name.trim())
+
+  function open(system: SavedSystem) {
+    let opened = false
+    replaceCanvas(() => { opened = useGraphStore.getState().loadFromURL(system.data) })
+    if (opened) close()
+    else setProblem(`“${system.name}” is damaged and cannot be opened.`)
+  }
+
+  return (
+    <>
+      {!empty && (
+        <form
+          className="flex gap-2 p-3 border-b border-white/10"
+          onSubmit={e => {
+            e.preventDefault()
+            if (save(name.trim(), useGraphStore.getState().serializeToURL())) { setName(''); setProblem(null) }
+            else setProblem('This browser did not allow the system to be stored. Use Share to keep a link to it.')
+          }}
+        >
+          <input
+            aria-label="Name for this system" placeholder="Name this system" required pattern=".*\S.*" maxLength={NAME_LIMIT} value={name} onChange={e => setName(e.target.value)}
+            className="min-w-0 flex-1 rounded-md border border-white/20 bg-[#0e0f12] px-2.5 py-1.5 text-[14px] text-white placeholder:text-white/40"
+          />
+          <button className="rounded-md bg-white text-black text-[14px] font-medium px-3 hover:bg-white/85">{replaces ? 'Replace' : 'Save'}</button>
+        </form>
+      )}
+      {problem && <p role="alert" className="px-3 py-2 text-[13px] text-orange-200">{problem}</p>}
+      {systems.length === 0 && <p className="px-3 py-4 text-[14px] text-white/55">Nothing saved yet. Your current canvas is kept in this browser by itself.</p>}
+      {systems.map(system => (
+        <div key={system.name} className="flex items-center hover:bg-white/[0.05]">
+          <div className="flex-1 min-w-0">
+            <MenuItem
+              title={system.name} onClick={() => open(system)}
+              detail={new Date(system.savedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+            />
+          </div>
+          <button onClick={() => remove(system.name)} aria-label={`Delete ${system.name}`} className="px-3 py-2 text-[13px] text-white/50 hover:text-white">Delete</button>
+        </div>
+      ))}
+    </>
+  )
+}
+
+// ─── Small parts ─────────────────────────────────────────────────────────────
+
+const Divider = () => <div className="w-px h-5 bg-white/10 mx-1.5 flex-shrink-0" />
+
+interface ToolProps {
+  onClick: () => void
+  disabled?: boolean
+  pressed?: boolean
+  title?: string
+  look?: 'plain' | 'primary'
+  children: ReactNode
+}
+
+function Tool({ onClick, disabled, pressed, title, look = 'plain', children }: ToolProps) {
   return (
     <button
-      onClick={onClick}
-      disabled={disabled}
+      onClick={onClick} disabled={disabled} title={title} aria-pressed={pressed}
       className={cn(
-        'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all duration-150 select-none flex-shrink-0',
-        'disabled:opacity-30 disabled:cursor-not-allowed',
-        variant === 'primary' && 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 hover:bg-emerald-500/25 hover:border-emerald-400/40',
-        variant === 'danger'  && 'bg-red-500/15 text-red-300 border border-red-500/25 hover:bg-red-500/25 hover:border-red-400/40',
-        variant === 'warning' && 'bg-violet-500/15 text-violet-300 border border-violet-500/25 hover:bg-violet-500/25',
-        variant === 'ghost'   && 'text-white/55 hover:text-white/70 hover:bg-white/[0.05]',
+        'h-8 px-3 rounded-md text-[13px] font-medium whitespace-nowrap flex-shrink-0 disabled:opacity-35',
+        look === 'primary' ? 'bg-white text-black enabled:hover:bg-white/85' : 'text-white/75 enabled:hover:text-white enabled:hover:bg-white/[0.07]',
+        pressed && 'bg-white/10 text-white',
       )}
     >
       {children}
+    </button>
+  )
+}
+
+function Menu({ label, children }: { label: string; children: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const outside = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open])
+
+  return (
+    <div className="relative flex-shrink-0" ref={ref}>
+      <button
+        onClick={() => setOpen(!open)} aria-expanded={open}
+        className={cn('h-8 px-3 rounded-md text-[13px] font-medium text-white/75 hover:text-white hover:bg-white/[0.07]', open && 'bg-white/10 text-white')}
+      >
+        {label}
+      </button>
+      {/* On a phone the toolbar scrolls sideways, which would cut off a menu that is placed inside it */}
+      {open && (
+        <div className="z-50 max-h-[60dvh] overflow-y-auto rounded-md border border-white/15 bg-[#17181c] shadow-2xl py-1 max-md:fixed max-md:inset-x-3 max-md:top-[100px] md:absolute md:right-0 md:top-full md:mt-1.5 md:w-[320px]">
+          {children(() => setOpen(false))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function MenuItem({ title, detail, onClick }: { title: string; detail: string; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="block w-full text-left px-3 py-2 hover:bg-white/[0.05]">
+      <span className="block text-[14px] text-white truncate">{title}</span>
+      <span className="block text-[13px] text-white/55">{detail}</span>
     </button>
   )
 }

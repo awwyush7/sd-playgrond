@@ -1,28 +1,11 @@
 import { create } from 'zustand'
 import type { AppNode, AppEdge } from '../types'
 import type { Drill, KnobValue, KnobValues, Verdict } from '../drills/types'
-import { applyKnobs, evaluate, initialValues } from '../drills/evaluate'
+import { applyKnobs, initialValues } from '../drills/evaluate'
+import { evaluateInBackground } from '../drills/evaluateInBackground'
 import { useGraphStore } from './graphStore'
 import { useSimulationStore } from './simulationStore'
-
-const SOLVED_KEY = 'sd-playground-solved-drills'
-
-function readSolved(): string[] {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem(SOLVED_KEY) ?? '[]')
-    return Array.isArray(value) ? value.filter(v => typeof v === 'string') : []
-  } catch { return [] }
-}
-
-function saveSolved(ids: string[]) {
-  try { localStorage.setItem(SOLVED_KEY, JSON.stringify(ids)) } catch { /* storage is blocked or full */ }
-}
-
-function setDrillInUrl(id: string | null) {
-  try {
-    window.history.replaceState(null, '', id ? `?drill=${id}` : window.location.pathname)
-  } catch { /* sandboxed frames refuse this; only the shareable link is lost */ }
-}
+import { useProgressStore } from './progressStore'
 
 export interface Attempt { values: KnobValues; verdict: Verdict }
 
@@ -32,7 +15,7 @@ interface DrillState {
   attempts: Attempt[]
   hintsShown: number
   answerShown: boolean
-  solved: string[]
+  testing: boolean
   // The user's own canvas, put back when the drill closes
   previousGraph: { nodes: AppNode[]; edges: AppEdge[] } | null
 }
@@ -43,7 +26,7 @@ interface DrillActions {
   setKnob: (id: string, value: KnobValue) => void
   resetKnobs: () => void
   replay: () => void
-  test: () => void
+  test: () => Promise<void>
   showHint: () => void
   showAnswer: () => void
 }
@@ -63,7 +46,7 @@ export const useDrillStore = create<DrillState & DrillActions>()((set, get) => (
   attempts: [],
   hintsShown: 0,
   answerShown: false,
-  solved: readSolved(),
+  testing: false,
   previousGraph: null,
 
   open: drill => {
@@ -73,8 +56,7 @@ export const useDrillStore = create<DrillState & DrillActions>()((set, get) => (
     useSimulationStore.getState().stopSimulation()
     graph.setGraph(applyKnobs(drill, values), drill.graph.edges)
     useSimulationStore.getState().startSimulation({ disturbances: drill.disturbances, startAtMs: drill.liveFromMs })
-    set({ drill, values, attempts: [], hintsShown: 0, answerShown: false, previousGraph })
-    setDrillInUrl(drill.id)
+    set({ drill, values, attempts: [], hintsShown: 0, answerShown: false, testing: false, previousGraph })
   },
 
   close: () => {
@@ -82,7 +64,6 @@ export const useDrillStore = create<DrillState & DrillActions>()((set, get) => (
     useSimulationStore.getState().stopSimulation()
     useGraphStore.getState().setGraph(previousGraph?.nodes ?? [], previousGraph?.edges ?? [])
     set({ drill: null, previousGraph: null })
-    setDrillInUrl(null)
   },
 
   setKnob: (id, value) => {
@@ -106,18 +87,27 @@ export const useDrillStore = create<DrillState & DrillActions>()((set, get) => (
     if (drill) useSimulationStore.getState().startSimulation({ disturbances: drill.disturbances })
   },
 
-  test: () => {
-    const { drill, values, attempts, solved } = get()
-    if (!drill) return
-    const verdict = evaluate(drill, values)
-    set({ attempts: [...attempts, { values, verdict }] })
-    if (verdict.passed && !solved.includes(drill.id)) {
-      const next = [...solved, drill.id]
-      set({ solved: next })
-      saveSolved(next)
-    }
+  test: async () => {
+    const { drill, values, testing } = get()
+    if (!drill || testing) return
+    set({ testing: true })
+    const verdict = await evaluateInBackground(drill, values)
+    if (get().drill !== drill) return  // the user left while the replays were running
+    set(s => ({ testing: false, attempts: [...s.attempts, { values, verdict }] }))
+    useProgressStore.getState().recordTest(drill.id, verdict.passed)
   },
 
-  showHint: () => set(s => ({ hintsShown: s.hintsShown + 1 })),
-  showAnswer: () => set({ answerShown: true }),
+  showHint: () => {
+    const { drill, hintsShown } = get()
+    if (!drill) return
+    set({ hintsShown: hintsShown + 1 })
+    useProgressStore.getState().recordHints(drill.id, hintsShown + 1)
+  },
+
+  showAnswer: () => {
+    const { drill } = get()
+    if (!drill) return
+    set({ answerShown: true })
+    useProgressStore.getState().recordAnswer(drill.id)
+  },
 }))

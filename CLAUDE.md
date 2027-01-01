@@ -1,7 +1,8 @@
 # CLAUDE.md — working rules for agents
 
 SD Playground is a client-side simulator for distributed systems with failure drills.
-Stack: React 19, TypeScript, Vite 8, Zustand, @xyflow/react, Tailwind 4. No backend; the URL is the save format.
+Stack: React 19, TypeScript, Vite 8, Zustand, @xyflow/react, Tailwind 4. The URL is the save format.
+Accounts are optional and use Supabase (docs/accounts.md). Everything must keep working without an account, and without the Supabase keys.
 
 ## The cycle
 
@@ -20,7 +21,8 @@ Stack: React 19, TypeScript, Vite 8, Zustand, @xyflow/react, Tailwind 4. No back
 - Fix a bug by first adding a failing test that reproduces it.
 - No new dependency without a reason in the PR description.
 - Keep the existing visual style: dark UI, plain type, no gradients, no emoji, no stock illustrations, no placeholder or generic marketing copy. Drill text is short, concrete and written like an incident report.
-- Do not add accounts, a backend, a database or tracking beyond what `TASKS.md` asks for.
+- Do not add a backend, database tables or tracking beyond what `TASKS.md` asks for.
+- Every change to the database is a new file in `supabase/migrations/`, with a case in `accounts.test.ts` that proves one user cannot reach the data of another.
 
 ## Never
 

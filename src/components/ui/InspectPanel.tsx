@@ -45,7 +45,7 @@ export function InspectPanel() {
       <div className="flex items-center gap-4 px-4 py-3">
         {/* Step counter */}
         <div className="flex-shrink-0">
-          <p className="text-[10px] text-white/55 font-mono uppercase">Step</p>
+          <p className="text-[12px] text-white/55 font-mono uppercase">Step</p>
           <p className="text-sm font-bold text-white/80 font-mono">
             {stepIndex + 1} <span className="text-white/55">/ {trace.length}</span>
           </p>
@@ -55,7 +55,7 @@ export function InspectPanel() {
 
         {/* Current node */}
         <div className="flex-shrink-0">
-          <p className="text-[10px] text-white/55 font-mono uppercase">Node</p>
+          <p className="text-[12px] text-white/55 font-mono uppercase">Node</p>
           <p className="text-xs font-semibold text-white/80 max-w-[120px] truncate">
             {node?.data.label ?? step.nodeId}
           </p>
@@ -65,15 +65,15 @@ export function InspectPanel() {
 
         {/* Decision */}
         <div className="flex-1 min-w-0">
-          <p className="text-[10px] text-white/55 font-mono uppercase">Decision</p>
-          <p className="text-[11px] text-white/70 font-mono truncate">{step.decision}</p>
+          <p className="text-[12px] text-white/55 font-mono uppercase">Decision</p>
+          <p className="text-[13px] text-white/70 font-mono truncate">{step.decision}</p>
         </div>
 
         <div className="w-px h-8 bg-white/10" />
 
         {/* Latency */}
         <div className="flex-shrink-0 text-right">
-          <p className="text-[10px] text-white/55 font-mono uppercase">Latency</p>
+          <p className="text-[12px] text-white/55 font-mono uppercase">Latency</p>
           <p className="text-xs font-mono text-white/70">
             +{step.latencyMs}ms
             <span className="text-white/55 ml-1">({step.cumulativeLatencyMs}ms total)</span>
@@ -84,7 +84,7 @@ export function InspectPanel() {
 
         {/* Outcome badge */}
         <div className="flex-shrink-0">
-          <span className={cn('text-[10px] font-bold font-mono tracking-wide', outcome.color)}>
+          <span className={cn('text-[12px] font-bold font-mono tracking-wide', outcome.color)}>
             {outcome.label}
           </span>
         </div>
@@ -97,7 +97,7 @@ export function InspectPanel() {
           <NavButton onClick={nextStep} disabled={isLast || isFinal}>→</NavButton>
           <button
             onClick={exitInspect}
-            className="px-2.5 py-1 rounded-lg text-[10px] font-mono text-white/55 hover:text-white/70 hover:bg-white/5 transition-colors ml-1"
+            className="px-2.5 py-1 rounded-lg text-[12px] font-mono text-white/55 hover:text-white/70 hover:bg-white/5 transition-colors ml-1"
           >
             Exit
           </button>

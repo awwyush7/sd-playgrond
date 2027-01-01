@@ -29,11 +29,11 @@ export function DatabaseNode({ id, data, selected }: NodeProps<AppNode>) {
       hasSource={false}
     >
       <div className="mt-1 flex flex-col gap-0.5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <span className="text-[10px] text-white/55 font-mono">Query</span>
           <span className="text-[10px] text-white/70 font-mono">{cfg.queryLatencyMs}ms</span>
         </div>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <span className="text-[10px] text-white/55 font-mono">Pool</span>
           <span className="text-[10px] text-white/70 font-mono">{cfg.connectionPoolSize}</span>
         </div>

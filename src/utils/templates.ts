@@ -1,46 +1,6 @@
 import { nanoid } from 'nanoid'
 import { useGraphStore } from '../stores/graphStore'
 
-export interface Template {
-  id: string
-  name: string
-  description: string
-  badge: string
-}
-
-export const TEMPLATES: Template[] = [
-  {
-    id: 'three-tier',
-    name: '3-Tier Web App',
-    description: 'Client → Gateway → Service → Database',
-    badge: 'Beginner',
-  },
-  {
-    id: 'load-balanced',
-    name: 'Load Balanced + Cache',
-    description: 'Two services, Redis look-aside cache, Postgres',
-    badge: 'Intermediate',
-  },
-  {
-    id: 'microservices',
-    name: 'Microservices',
-    description: 'Two independent services with separate databases',
-    badge: 'Advanced',
-  },
-  {
-    id: 'db-overload',
-    name: 'DB Overload',
-    description: 'High RPS saturates a small connection pool — watch the queue grow',
-    badge: 'Scenario',
-  },
-  {
-    id: 'cache-effect',
-    name: 'Cache Effect',
-    description: 'Same load with a cache in front, and the DB queue stays near zero',
-    badge: 'Scenario',
-  },
-]
-
 function getStore() {
   return useGraphStore.getState()
 }
@@ -118,7 +78,10 @@ function loadLoadBalanced() {
 
   updateNodeConfig(gatewayId, {
     nodeType: 'gateway',
-    rules: [{ id: nanoid(6), method: 'GET', pathPrefix: '/api', targetNodeId: lbId }],
+    rules: [
+      { id: nanoid(6), method: 'GET', pathPrefix: '/api', targetNodeId: lbId },
+      { id: nanoid(6), method: 'POST', pathPrefix: '/api', targetNodeId: lbId },
+    ],
   })
 
   updateNodeConfig(clientId, {

@@ -32,7 +32,8 @@ export function MetricsBar() {
   }
 
   return (
-    <div className="flex items-stretch border-t border-white/[0.06] overflow-x-auto flex-shrink-0 h-[68px] bg-[#0e0f12]">
+    <div className="flex items-stretch border-t border-white/10 flex-shrink-0 h-[76px] bg-[#0e0f12]">
+      <div className="flex flex-1 min-w-0 overflow-x-auto">
       {nodes.map(node => {
         const m     = metrics.get(node.id)
         const color = NODE_COLOR[node.data.nodeType]
@@ -56,7 +57,7 @@ export function MetricsBar() {
             {isBottleneck && (
               <div className="absolute top-1 right-1.5 w-1.5 h-1.5 rounded-full bg-orange-400" title="Bottleneck" />
             )}
-            <p className="text-[10px] font-semibold text-white/65 truncate mb-1">{node.data.label}</p>
+            <p className="text-[12px] font-semibold text-white/65 truncate mb-1">{node.data.label}</p>
             <div className="grid grid-cols-2 gap-x-2 gap-y-0.5">
               <Stat label="RPS" value={rps} />
               <Stat label="ERR" value={`${err.toFixed(0)}%`} isError={err > 0} />
@@ -67,8 +68,10 @@ export function MetricsBar() {
         )
       })}
 
-      {/* Global counters — sticky right */}
-      <div className="ml-auto flex items-center gap-5 px-5 border-l border-white/[0.06] flex-shrink-0">
+      </div>
+
+      {/* Totals stay in view while the nodes scroll */}
+      <div className="flex items-center gap-5 px-5 border-l border-white/[0.06] flex-shrink-0">
         <GlobalCounter label="Succeeded" value={succeededCount} color="#22C55E" symbol="✓" />
         <div className="w-px h-7 bg-white/[0.06]" />
         <GlobalCounter label="Failed" value={failedCount}   color="#F97316" symbol="✕" />
@@ -89,13 +92,13 @@ function Stat({
 }: { label: string; value: string | number; isError?: boolean; isWarn?: boolean }) {
   return (
     <div className="flex items-baseline gap-1 group relative cursor-default">
-      <span className="text-[10px] text-white/55 font-mono uppercase underline decoration-dotted decoration-white/15 group-hover:text-white/45 transition-colors">{label}</span>
-      <span className={`text-[10px] font-mono font-medium ${isError ? 'text-red-400' : isWarn ? 'text-orange-400' : 'text-white/55'}`}>
+      <span className="text-[12px] text-white/55 font-mono uppercase underline decoration-dotted decoration-white/15 group-hover:text-white/45 transition-colors">{label}</span>
+      <span className={`text-[12px] font-mono font-medium ${isError ? 'text-red-400' : isWarn ? 'text-orange-400' : 'text-white/55'}`}>
         {value}
       </span>
       {STAT_TIPS[label] && (
-        <div className="absolute bottom-full left-0 mb-1.5 w-48 bg-[#1a1a2e] border border-white/10 rounded-lg px-2.5 py-2 text-[10px] text-white/55 leading-relaxed shadow-xl z-50 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150">
-          <span className="font-mono font-bold text-white/55 uppercase tracking-wider text-[10px]">{label}</span>
+        <div className="absolute bottom-full left-0 mb-1.5 w-48 bg-[#1a1a2e] border border-white/10 rounded-lg px-2.5 py-2 text-[12px] text-white/55 leading-relaxed shadow-xl z-50 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+          <span className="font-mono font-bold text-white/55 uppercase tracking-wider text-[12px]">{label}</span>
           <br />
           {STAT_TIPS[label]}
         </div>
@@ -115,7 +118,7 @@ function GlobalCounter({ label, value, color, symbol }: {
           {value >= 1000 ? `${(value / 1000).toFixed(1)}k` : value}
         </span>
       </div>
-      <span className="text-[10px] text-white/55 font-mono uppercase tracking-wide">{label}</span>
+      <span className="text-[12px] text-white/55 font-mono uppercase tracking-wide">{label}</span>
     </div>
   )
 }
