@@ -6,8 +6,14 @@ import { edgeDelay } from '../../simulation/engine'
 const IDLE_WIDTH = 2
 const NORMAL_WIDTH = 5
 const MAX_WIDTH = 18
-// A link with a network delay says how long, in the type used for measurements
-const DELAY_LABEL = { fill: 'var(--ink-2)', fontFamily: 'var(--font-mono)', fontSize: 13, transform: 'translateY(-14px)' }
+// A link with a network delay says how long on a small plate, in the type used for measurements
+const DELAY_LABEL = {
+  labelStyle: { fill: 'var(--ink-2)', fontFamily: 'var(--font-mono)', fontSize: 13 },
+  labelShowBg: true,
+  labelBgStyle: { fill: 'var(--plate)', stroke: 'var(--line-strong)' },
+  labelBgPadding: [5, 3] as [number, number],
+  labelBgBorderRadius: 3,
+}
 
 /*
  * A line is as thick as the traffic in it, compared with what the clients send in total. So a retry
@@ -24,7 +30,7 @@ export function styleEdges(edges: AppEdge[], nodes: AppNode[], metrics: Map<stri
     return {
       ...edge,
       type: 'smoothstep',
-      ...(delay > 0 && { label: `${delay}ms`, labelShowBg: false, labelStyle: DELAY_LABEL }),
+      ...(delay > 0 && { ...DELAY_LABEL, label: `${delay}ms` }),
       style: { strokeWidth: edge.id === highlighted ? NORMAL_WIDTH : width },
       className: edge.id === highlighted ? 'is-inspected' : failing ? 'is-failing' : '',
     }
