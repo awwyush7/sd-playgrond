@@ -196,3 +196,12 @@ describe('network delay on a link', () => {
     expect(() => read('fast')).toThrow()
   })
 })
+
+test('how a service calls its dependencies survives a shared link, and nonsense is refused', () => {
+  const pack = (value: unknown) => LZString.compressToEncodedURIComponent(JSON.stringify(value))
+  const service = (callOrder: unknown) => ({ id: 's', type: 'service', position: { x: 0, y: 0 }, data: { nodeType: 'service', label: 'S', status: 'idle', config: { nodeType: 'service', latencyMs: 10, errorRate: 0, callOrder } } })
+  const read = (callOrder: unknown) => deserializeGraph(pack({ nodes: [service(callOrder)], edges: [] })).nodes[0].data.config as ServiceConfig
+  expect(read('parallel').callOrder).toBe('parallel')
+  expect(read(undefined).callOrder).toBeUndefined()
+  expect(() => read('whenever')).toThrow()
+})

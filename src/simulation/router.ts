@@ -142,7 +142,9 @@ export function routeRequest(
           outcome: 'forwarded',
           targetNodeId: edge.target,
           edgeId: edge.id,
-          decision: `Service processed (${cfg.latencyMs}ms) → dependency`,
+          decision: outgoing.length > 1
+            ? `Service processed (${cfg.latencyMs}ms) → first of its ${outgoing.length} dependencies`
+            : `Service processed (${cfg.latencyMs}ms) → dependency`,
           latencyMs: cfg.latencyMs,
         }
       }

@@ -81,6 +81,7 @@ function readConfig(nodeType: unknown, c: Fields): NodeConfig {
         ...optional(c, 'retryBudgetPct', percent), ...optional(c, 'queueLimit', within(0, 100_000)),
         ...optional(c, 'breakerPct', percent), ...optional(c, 'breakerCooldownMs', within(1, 600_000)),
         ...optional(c, 'onDependencyFailure', choice('error', 'fallback')),
+        ...optional(c, 'callOrder', choice('sequential', 'parallel')),
       }
     case 'cache':
       return {

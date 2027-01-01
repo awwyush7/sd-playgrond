@@ -79,6 +79,7 @@ export interface ServiceConfig {
   breakerPct?: number      // stop calling the dependency when this % of recent calls failed; 0 = no breaker
   breakerCooldownMs?: number  // how long the breaker stays open before it lets one trial call through
   onDependencyFailure?: 'error' | 'fallback'  // fallback = answer without the dependency
+  callOrder?: 'sequential' | 'parallel'  // with more than one dependency: one after another, or all at once
 }
 
 export interface CacheConfig {

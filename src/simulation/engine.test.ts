@@ -338,3 +338,82 @@ describe('network delay on an edge', () => {
     expect(run(delayed(25), 20_000, 3).results).toEqual(run(delayed(25), 20_000, 3).results)
   })
 })
+
+describe('a service with two dependencies', () => {
+  // The API calls Users (about 30ms) and Orders (about 50ms) for every request
+  const twoDeps = (service: Partial<ServiceConfig> = {}, disturbances: Array<{ nodeId: string; fromMs: number; untilMs: number; latencyFactor: number; lostPct?: number }> = []) => ({
+    nodes: [
+      node('client', 'Client', 0, 0, { nodeType: 'client', routes: [{ id: 'r', method: 'GET', path: '/', rps: 50 }] }),
+      node('api', 'API', 0, 0, { nodeType: 'service', latencyMs: 1, errorRate: 0, timeoutMs: 1000, ...service }),
+      node('users', 'Users', 0, 0, { nodeType: 'service', latencyMs: 30, errorRate: 0 }),
+      node('orders', 'Orders', 0, 0, { nodeType: 'service', latencyMs: 50, errorRate: 0 }),
+    ],
+    edges: [edge('client', 'api'), edge('api', 'users'), edge('api', 'orders')],
+    disturbances,
+  })
+  const runWithHops = (g: ReturnType<typeof twoDeps>, ms: number) => {
+    const sent = { users: 0, orders: 0 }
+    const results: RequestResult[] = []
+    const sim = createSimulation({
+      ...g, seed: 1, onResult: r => results.push(r),
+      onHop: h => { if (h.targetNodeId === 'users' || h.targetNodeId === 'orders') sent[h.targetNodeId]++ },
+    })
+    sim.advanceTo(ms)
+    return { sim, sent, results }
+  }
+  const mean = (results: RequestResult[]) => results.reduce((sum, r) => sum + r.latency, 0) / results.length
+
+  test('calls both for every request', () => {
+    const { sent, results } = runWithHops(twoDeps(), 30_000)
+    expect(results.every(r => r.ok)).toBe(true)
+    expect(sent.users).toBeGreaterThan(1300)
+    expect(Math.abs(sent.users - sent.orders)).toBeLessThan(10)
+  })
+
+  test('one after another takes the sum of both, all at once takes the slower one', () => {
+    const inTurn = mean(runWithHops(twoDeps(), 60_000).results)
+    const together = mean(runWithHops(twoDeps({ callOrder: 'parallel' }), 60_000).results)
+    expect(inTurn).toBeGreaterThan(80)
+    expect(inTurn).toBeLessThan(95)
+    // The slower of two varying times: a little more than Orders alone
+    expect(together).toBeGreaterThan(50)
+    expect(together).toBeLessThan(65)
+    expect(inTurn - together).toBeGreaterThan(25)
+  })
+
+  test('one after another does not call the second when the first fails', () => {
+    const { sent, results } = runWithHops(twoDeps({}, [{ nodeId: 'users', fromMs: 0, untilMs: Infinity, latencyFactor: 1, lostPct: 100 }]), 20_000)
+    expect(results.every(r => !r.ok)).toBe(true)
+    expect(sent.orders).toBe(0)
+  })
+
+  test('all at once answers as soon as one fails, and does not retry the others after that', () => {
+    const g = twoDeps({ callOrder: 'parallel', timeoutMs: 100, maxRetries: 2, backoffMs: 10 }, [{ nodeId: 'users', fromMs: 0, untilMs: Infinity, latencyFactor: 1, lostPct: 100 }])
+    const { sent, results } = runWithHops(g, 20_000)
+    expect(results.every(r => !r.ok)).toBe(true)
+    // Users is tried three times (about 330ms); Orders answers first time, so it is sent once per request
+    expect(sent.orders / sent.users).toBeCloseTo(1 / 3, 1)
+    expect(mean(results)).toBeGreaterThan(300)
+  })
+
+  test('a fallback answers without the one that failed', () => {
+    const g = twoDeps({ onDependencyFailure: 'fallback' }, [{ nodeId: 'users', fromMs: 0, untilMs: Infinity, latencyFactor: 1, lostPct: 100 }])
+    expect(runWithHops(g, 20_000).results.every(r => r.ok)).toBe(true)
+  })
+
+  test('each dependency has its own circuit breaker', () => {
+    const g = twoDeps({ breakerPct: 50, timeoutMs: 200, onDependencyFailure: 'fallback' },
+      [{ nodeId: 'orders', fromMs: 0, untilMs: Infinity, latencyFactor: 1000 }])
+    const { sim, sent } = runWithHops(g, 20_000)
+    expect(sent.orders).toBeLessThan(100)     // its breaker opened
+    expect(sent.users).toBeGreaterThan(900)   // the breaker for Users is still closed
+    expect(sim.metrics().get('api')!.breaker).toBe('open')
+  })
+
+  test('one dependency behaves exactly as before', () => {
+    const g = graph(50, 5)
+    const a = run(g, 20_000).results
+    const b = run({ ...g, nodes: g.nodes.map(n => n.id === 'api' ? { ...n, data: { ...n.data, config: { ...n.data.config, callOrder: 'parallel' } } } : n) } as typeof g, 20_000).results
+    expect(b).toEqual(a)
+  })
+})

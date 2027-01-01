@@ -19,7 +19,9 @@ import { EventQueue } from './eventQueue'
  *    connections past that point only make each query slower.
  *  - When a caller times out it stops waiting, but the work it asked for still runs. This wasted
  *    work is what keeps a retry storm alive.
- *  - A circuit breaker watches the last calls to a dependency. When too many fail it opens, and calls
+ *  - A service calls every dependency it is connected to, one after another or all at once. It answers
+ *    when all have answered, or as soon as one fails for good.
+ *  - A circuit breaker watches the last calls to each dependency. When too many fail it opens, and calls
  *    fail at once without being sent. After a cooldown it lets one trial call through.
  *  - A cache with a TTL stores real entries per key. While an entry is missing, every request for it
  *    goes to the database, unless the cache merges them into one.
@@ -70,7 +72,7 @@ interface NodeState {
   nextTarget: number               // round-robin position
   outstanding: Map<string, number> // open requests per target, for least-connections
   retryTokens: number
-  breaker: Breaker
+  breakers: Map<string, Breaker>  // one per dependency
   entries: Map<number, number>     // cached key -> time it expires
   loading: Map<number, Call[]>     // key -> requests waiting for the one call that is fetching it
   lookups: Array<{ at: number; hit: boolean }>
@@ -126,7 +128,7 @@ export function createSimulation(options: SimulationOptions): Simulation {
       state = {
         busy: 0, queue: [], queueHead: 0, finished: [], nextTarget: 0,
         outstanding: new Map(), retryTokens: RETRY_BUDGET_BURST,
-        breaker: { state: 'closed', recent: [], openUntil: 0, era: 0 },
+        breakers: new Map(),
         entries: new Map(), loading: new Map(), lookups: [],
       }
       states.set(nodeId, state)
@@ -309,10 +311,26 @@ export function createSimulation(options: SimulationOptions): Simulation {
   }
 
   // Returns null when the call must not be sent, or else the function that reports its result
-  function askBreaker(nodeId: string, cfg: ServiceConfig): ((ok: boolean) => void) | null {
+  function breakerOf(nodeId: string, dependencyId: string): Breaker {
+    const { breakers } = stateOf(nodeId)
+    let breaker = breakers.get(dependencyId)
+    if (!breaker) {
+      breaker = { state: 'closed', recent: [], openUntil: 0, era: 0 }
+      breakers.set(dependencyId, breaker)
+    }
+    return breaker
+  }
+
+  // The state shown for a node: the worst of its breakers
+  function worstBreaker(state: NodeState): BreakerState {
+    const all = [...state.breakers.values()].map(b => b.state)
+    return all.includes('open') ? 'open' : all.includes('half-open') ? 'half-open' : 'closed'
+  }
+
+  function askBreaker(nodeId: string, dependencyId: string, cfg: ServiceConfig): ((ok: boolean) => void) | null {
     const limit = cfg.breakerPct ?? SERVICE_DEFAULTS.breakerPct
     if (limit <= 0) return () => {}
-    const { breaker } = stateOf(nodeId)
+    const breaker = breakerOf(nodeId, dependencyId)
     if (breaker.state === 'half-open') return null  // the trial call is still out
     if (breaker.state === 'open') {
       if (now < breaker.openUntil) return null
@@ -375,31 +393,57 @@ export function createSimulation(options: SimulationOptions): Simulation {
   function serve(node: AppNode, cfg: ServiceConfig, call: Call, release: (ok: boolean) => void) {
     after(duration(cfg.latencyMs * latencyFactor(node.id)), () => {
       if (random() < cfg.errorRate / 100) return release(false)
-      const dependency = outgoing.get(node.id)?.[0]
-      if (!dependency) return release(true)
+      const dependencies = outgoing.get(node.id) ?? []
+      if (dependencies.length === 0) return release(true)
 
       const state = stateOf(node.id)
       const budget = cfg.retryBudgetPct ?? SERVICE_DEFAULTS.retryBudgetPct
       state.retryTokens = Math.min(RETRY_BUDGET_BURST, state.retryTokens + budget / 100)
 
-      const giveUp = () => release(cfg.onDependencyFailure === 'fallback')
-
-      const attempt = (retry: number) => {
-        const report = askBreaker(node.id, cfg)
-        if (!report) return giveUp()
-        send(dependency, call, cfg.timeoutMs ?? SERVICE_DEFAULTS.timeoutMs, retry > 0, ok => {
-          report(ok)
-          if (ok) return release(true)
-          if (retry >= (cfg.maxRetries ?? SERVICE_DEFAULTS.maxRetries)) return giveUp()
-          if (budget < 100) {
-            if (state.retryTokens < 1) return giveUp()
-            state.retryTokens--
-          }
-          const wait = (cfg.backoffMs ?? SERVICE_DEFAULTS.backoffMs) * 2 ** retry
-          after(wait * (0.5 + random() * 0.5), () => attempt(retry + 1))
-        })
+      let answered = false
+      const finish = (ok: boolean) => {
+        if (answered) return
+        answered = true
+        release(ok)
       }
-      attempt(0)
+      const giveUp = () => finish(cfg.onDependencyFailure === 'fallback')
+
+      // One dependency, with its timeout, retries and breaker. Stops retrying once the request is answered.
+      const callOne = (dependency: AppEdge, onDone: (ok: boolean) => void) => {
+        const attempt = (retry: number) => {
+          if (answered) return
+          const report = askBreaker(node.id, dependency.target, cfg)
+          if (!report) return onDone(false)
+          send(dependency, call, cfg.timeoutMs ?? SERVICE_DEFAULTS.timeoutMs, retry > 0, ok => {
+            report(ok)
+            if (ok) return onDone(true)
+            if (answered || retry >= (cfg.maxRetries ?? SERVICE_DEFAULTS.maxRetries)) return onDone(false)
+            if (budget < 100) {
+              if (state.retryTokens < 1) return onDone(false)
+              state.retryTokens--
+            }
+            const wait = (cfg.backoffMs ?? SERVICE_DEFAULTS.backoffMs) * 2 ** retry
+            after(wait * (0.5 + random() * 0.5), () => attempt(retry + 1))
+          })
+        }
+        attempt(0)
+      }
+
+      if (cfg.callOrder === 'parallel') {
+        let waiting = dependencies.length
+        for (const dependency of dependencies) {
+          callOne(dependency, ok => {
+            if (!ok) return giveUp()
+            if (--waiting === 0) finish(true)
+          })
+        }
+        return
+      }
+      const next = (i: number) => {
+        if (i === dependencies.length) return finish(true)
+        callOne(dependencies[i], ok => (ok ? next(i + 1) : giveUp()))
+      }
+      next(0)
     })
   }
 
@@ -507,7 +551,7 @@ export function createSimulation(options: SimulationOptions): Simulation {
           capacity: capacityOf(node),
           ...(cfg.nodeType === 'cache' && cfg.ttlMs && state.lookups.length > 0
             && { hitRate: (100 * state.lookups.filter(l => l.hit).length) / state.lookups.length }),
-          ...(cfg.nodeType === 'service' && (cfg.breakerPct ?? 0) > 0 && { breaker: state.breaker.state }),
+          ...(cfg.nodeType === 'service' && (cfg.breakerPct ?? 0) > 0 && { breaker: worstBreaker(state) }),
         })
       }
       return result
