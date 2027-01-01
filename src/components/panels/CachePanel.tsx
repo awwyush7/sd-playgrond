@@ -1,6 +1,6 @@
 import { useGraphStore } from '../../stores/graphStore'
 import type { CacheConfig } from '../../types'
-import { Field, NumberInput, Select } from './ClientPanel'
+import { Field, NumberInput, Select } from './fields'
 
 export function CachePanel({ nodeId }: { nodeId: string }) {
   const node = useGraphStore(s => s.nodes.find(n => n.id === nodeId))
@@ -33,7 +33,7 @@ export function CachePanel({ nodeId }: { nodeId: string }) {
               options={[{ value: 'off', label: 'Send all of them on' }, { value: 'on', label: 'Send one, the others wait' }]}
             />
           </Field>
-          <p className="text-[12px] text-white/55 leading-relaxed">How many different items are requested is a setting of the client.</p>
+          <p className="text-[12px] text-ink-3 leading-relaxed">How many different items are requested is a setting of the client.</p>
         </>
       ) : (
         <Field label="Hit rate (%)">

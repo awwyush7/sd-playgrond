@@ -11,12 +11,12 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
     <dialog
       ref={ref} onClose={onClose} aria-label={title}
       onClick={e => { if (e.target === ref.current) ref.current?.close() }}
-      className="m-auto w-[min(420px,calc(100vw-32px))] rounded-md border border-white/15 bg-[#17181c] p-0 text-white/75 backdrop:bg-black/60"
+      className="m-auto w-[min(440px,calc(100vw-32px))] rounded-[8px] border border-line-strong bg-plate p-0 text-ink-2 backdrop:bg-black/45"
     >
       <div className="p-6">
         <div className="flex items-start justify-between gap-4">
-          <h2 className="text-[19px] font-semibold text-white">{title}</h2>
-          <button onClick={() => ref.current?.close()} className="text-[14px] text-white/60 hover:text-white">Close</button>
+          <h2 className="display text-[24px] leading-tight text-ink">{title}</h2>
+          <button onClick={() => ref.current?.close()} className="text-[14px] text-ink-2 hover:text-ink">Close</button>
         </div>
         {children}
       </div>

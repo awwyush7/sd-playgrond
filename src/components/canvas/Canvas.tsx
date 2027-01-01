@@ -6,7 +6,6 @@ import {
   Controls,
   useReactFlow,
   type NodeTypes,
-  type EdgeTypes,
   type Connection,
   type Node,
 } from '@xyflow/react'
@@ -17,28 +16,18 @@ import './canvas.css'
 import { useGraphStore } from '../../stores/graphStore'
 import { useSimulationStore } from '../../stores/simulationStore'
 
-import { ClientNode } from '../nodes/ClientNode'
-import { GatewayNode } from '../nodes/GatewayNode'
-import { LoadBalancerNode } from '../nodes/LoadBalancerNode'
-import { ServiceNode } from '../nodes/ServiceNode'
-import { CacheNode } from '../nodes/CacheNode'
-import { DatabaseNode } from '../nodes/DatabaseNode'
-
+import { SystemNode } from '../nodes/SystemNode'
 import { PacketOverlay } from '../ui/PacketOverlay'
 import { SimObserver } from '../ui/SimObserver'
 import { CanvasKey } from './CanvasKey'
+import { styleEdges } from './edgeStyles'
 
-import type { NodeType, AppNode, AppEdge } from '../../types'
+import type { NodeType, AppNode } from '../../types'
 
-// Node types registered once outside render (useMemo handles referential stability inside)
-const NODE_TYPE_MAP = {
-  client: ClientNode,
-  gateway: GatewayNode,
-  'load-balancer': LoadBalancerNode,
-  service: ServiceNode,
-  cache: CacheNode,
-  database: DatabaseNode,
-} as const
+// Registered once, outside of rendering
+const NODE_TYPES: NodeTypes = {
+  client: SystemNode, gateway: SystemNode, 'load-balancer': SystemNode, service: SystemNode, cache: SystemNode, database: SystemNode,
+}
 
 // Inside a drill the system is fixed: nodes can be moved and read, but not added, removed or connected
 export function Canvas({ locked }: { locked: boolean }) {
@@ -57,8 +46,8 @@ export function Canvas({ locked }: { locked: boolean }) {
   const inspectTrace = useSimulationStore(s => s.inspectTrace)
   const inspectStepIndex = useSimulationStore(s => s.inspectStepIndex)
 
-  const nodeTypes = useMemo<NodeTypes>(() => NODE_TYPE_MAP, [])
-  const edgeTypes = useMemo<EdgeTypes>(() => ({}), [])
+  const metrics = useSimulationStore(s => s.metrics)
+  const edgeTraffic = useSimulationStore(s => s.edgeTraffic)
 
   // Frame the graph again when a different one is loaded, or when the canvas becomes much larger or
   // smaller. Small changes, such as the metrics bar appearing, leave the user's own view alone.
@@ -118,27 +107,22 @@ export function Canvas({ locked }: { locked: boolean }) {
     return inspectTrace[inspectStepIndex]?.edgeId ?? null
   }, [simStatus, inspectTrace, inspectStepIndex])
 
-  // Inject highlight class on edge
-  const styledEdges: AppEdge[] = useMemo(() =>
-    edges.map(e => ({
-      ...e,
-      className: e.id === highlightedEdgeId ? 'react-flow__edge--highlighted' : '',
-    })),
-    [edges, highlightedEdgeId]
+  const styledEdges = useMemo(
+    () => styleEdges(edges, nodes, metrics, edgeTraffic, highlightedEdgeId),
+    [edges, nodes, metrics, edgeTraffic, highlightedEdgeId],
   )
 
   return (
     <div
       ref={frameRef}
-      className="relative w-full h-full overflow-hidden"
+      className={`relative w-full h-full overflow-hidden bg-panel ${locked ? 'is-locked' : ''}`}
       onDrop={locked ? undefined : handleDrop}
       onDragOver={locked ? undefined : handleDragOver}
     >
       <ReactFlow
         nodes={nodes as AppNode[]}
         edges={styledEdges}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
+        nodeTypes={NODE_TYPES}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={handleConnect}
@@ -154,19 +138,14 @@ export function Canvas({ locked }: { locked: boolean }) {
         selectionKeyCode="Shift"
         minZoom={0.15}
         maxZoom={2.5}
-        defaultEdgeOptions={{
-          type: 'default',
-          style: { stroke: 'rgba(255,255,255,0.18)', strokeWidth: 1.5 },
-          animated: false,
-        }}
         proOptions={{ hideAttribution: true }}
         style={{ background: 'transparent' }}
       >
         <Background
           variant={BackgroundVariant.Dots}
-          gap={28}
-          size={1.2}
-          color="rgba(255,255,255,0.1)"
+          gap={24}
+          size={1.5}
+          color="var(--line)"
         />
         <Controls showInteractive={false} position="bottom-right" className={locked ? 'max-md:!hidden' : ''} />
       </ReactFlow>

@@ -17,9 +17,9 @@ export const timeoutChain: Drill = {
   graph: {
     nodes: [
       node('client', 'Customers', 0, 120, { nodeType: 'client', routes: [{ id: 'order', method: 'GET', path: '/order', rps: 100 }] }),
-      node('web', 'Web App', 230, 120, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 1000, timeoutMs: 600, maxRetries: 0, backoffMs: 20 }),
-      node('orders', 'Orders API', 460, 120, { nodeType: 'service', latencyMs: 10, errorRate: 0, workers: 1000, timeoutMs: 1000, maxRetries: 2, backoffMs: 20 }),
-      node('stock', 'Stock API', 690, 120, { nodeType: 'service', latencyMs: 30, errorRate: 0, workers: 100 }),
+      node('web', 'Web App', 290, 120, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 1000, timeoutMs: 600, maxRetries: 0, backoffMs: 20 }),
+      node('orders', 'Orders API', 580, 120, { nodeType: 'service', latencyMs: 10, errorRate: 0, workers: 1000, timeoutMs: 1000, maxRetries: 2, backoffMs: 20 }),
+      node('stock', 'Stock API', 870, 120, { nodeType: 'service', latencyMs: 30, errorRate: 0, workers: 100 }),
     ],
     edges: [edge('client', 'web'), edge('web', 'orders'), edge('orders', 'stock')],
   },
@@ -32,6 +32,7 @@ export const timeoutChain: Drill = {
     { kind: 'number', id: 'retries', nodeIds: ['orders'], field: 'maxRetries', where: 'Orders API', label: 'Retries', initial: 2, min: 0, max: 5, step: 1 },
   ],
   goal: { minSuccessPct: 99.5, maxP99Ms: 400, fromMs: 20_000, untilMs: 60_000, text: '99.5% of requests succeed, with p99 latency under 400ms.' },
+  fix: { timeout: 150 },
   hints: [
     'Follow one lost call. When does the Orders API start its retry, and is the Web App still waiting at that moment?',
     'The first try and the retry together have to fit inside the time that the Web App is willing to wait.',

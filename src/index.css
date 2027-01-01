@@ -1,20 +1,73 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource/b612-mono/400.css";
 
-@theme {
-  --color-bg-base: #0e0f12;
-  --color-bg-surface: #0e0e1a;
-  --color-bg-elevated: #161624;
+/*
+ * The look of a control room wall: one calm surface, and color only where the state of a system
+ * needs it. Green is working, amber is waiting, red is failing. Nothing else on the site is colored,
+ * so a failure is always the first thing you see.
+ *
+ * page   the sheet that text sits on        ink, ink-2, ink-3   text, from strong to quiet
+ * panel  the wall that systems are drawn on line, line-strong   borders
+ * plate  things that lie on either of them  ok, warn, fail      marks; add -ink for text
+ */
+:root {
+  color-scheme: light;
+  --page: #f4f7f3;
+  --panel: #d9e4da;
+  --plate: #fbfdfa;
+  --ink: #10201a;
+  --ink-2: #3a4941;
+  --ink-3: #52615a;
+  --line: rgb(16 32 26 / 0.15);
+  --line-strong: rgb(16 32 26 / 0.36);
+  --hover: rgb(16 32 26 / 0.06);
+  --ok: #0a7f62;
+  --ok-ink: #08664f;
+  --warn: #ab6b00;
+  --warn-ink: #835200;
+  --fail: #db3b1d;
+  --fail-ink: #b32a0e;
+}
 
-  --color-node-client: #3B82F6;
-  --color-node-gateway: #8B5CF6;
-  --color-node-lb: #F97316;
-  --color-node-service: #22C55E;
-  --color-node-cache: #EF4444;
-  --color-node-db: #F59E0B;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b1512;
+  --panel: #12211c;
+  --plate: #1a2c26;
+  --ink: #e8f0ea;
+  --ink-2: #b2c2b8;
+  --ink-3: #90a399;
+  --line: rgb(232 240 234 / 0.13);
+  --line-strong: rgb(232 240 234 / 0.32);
+  --hover: rgb(232 240 234 / 0.07);
+  --ok: #3fa582;
+  --ok-ink: #6ccba8;
+  --warn: #e0a030;
+  --warn-ink: #ebb350;
+  --fail: #f0563a;
+  --fail-ink: #ff8a70;
+}
 
-  --font-sans: "Inter Variable", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+@theme inline {
+  --color-page: var(--page);
+  --color-panel: var(--panel);
+  --color-plate: var(--plate);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-hover: var(--hover);
+  --color-ok: var(--ok);
+  --color-ok-ink: var(--ok-ink);
+  --color-warn: var(--warn);
+  --color-warn-ink: var(--warn-ink);
+  --color-fail: var(--fail);
+  --color-fail-ink: var(--fail-ink);
+
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --font-mono: "B612 Mono", ui-monospace, monospace;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -23,30 +76,39 @@ html, body, #root {
   min-height: 100%;
   margin: 0;
   padding: 0;
-  background: #0e0f12;
-  color: #e2e8f0;
+  background: var(--page);
+  color: var(--ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
+
+/* Headings use the wide cut of the same typeface, like the engraved labels on a panel */
+.display {
+  font-weight: 620;
+  font-stretch: 112%;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
+::selection { background: var(--ink); color: var(--page); }
 
 button, select, summary { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 
 :focus-visible {
-  outline: 2px solid #ffffff;
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
+
+input[type="range"] { accent-color: var(--ink); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; }
 }
 
-/* ─── Scrollbar ─────────────────────────────────────────────────────────────── */
-
-::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 2px;
-}
-::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.15); }
+::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 4px; }
+
+/* Traffic along a line: one gap of the dash pattern per round */
+@keyframes flow { to { stroke-dashoffset: -24px; } }

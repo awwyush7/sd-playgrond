@@ -1,7 +1,7 @@
 import { useGraphStore } from '../../stores/graphStore'
 import type { ServiceConfig } from '../../types'
 import { SERVICE_DEFAULTS } from '../../simulation/engine'
-import { Field, Group, NumberInput, Select } from './ClientPanel'
+import { Field, Group, NumberInput, Select } from './fields'
 
 export function ServicePanel({ nodeId }: { nodeId: string }) {
   const node = useGraphStore(s => s.nodes.find(n => n.id === nodeId))
@@ -35,11 +35,6 @@ export function ServicePanel({ nodeId }: { nodeId: string }) {
           max={100}
           onCommit={v => update({ errorRate: Math.min(100, Math.max(0, v)) })}
         />
-        {cfg.errorRate > 0 && (
-          <p className="text-[12px] text-red-400/60 font-mono">
-            {cfg.errorRate}% of requests will fail
-          </p>
-        )}
       </Field>
 
       <Field label="Workers (requests at once)">

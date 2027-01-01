@@ -17,9 +17,9 @@ export const optionalDependency: Drill = {
   graph: {
     nodes: [
       node('client', 'Shoppers', 0, 120, { nodeType: 'client', routes: [{ id: 'product', method: 'GET', path: '/product', rps: 120 }] }),
-      node('gateway', 'API Gateway', 230, 120, { nodeType: 'gateway', rules: [{ id: 'product', method: 'GET', pathPrefix: '/product', targetNodeId: 'product' }] }),
-      node('product', 'Product API', 460, 120, { nodeType: 'service', latencyMs: 15, errorRate: 0, workers: 100, timeoutMs: 2000, maxRetries: 0, breakerPct: 0, breakerCooldownMs: 5000, onDependencyFailure: 'error' }),
-      node('suggestions', 'Suggestions', 690, 120, { nodeType: 'service', latencyMs: 40, errorRate: 0, workers: 5000 }),
+      node('gateway', 'API Gateway', 290, 120, { nodeType: 'gateway', rules: [{ id: 'product', method: 'GET', pathPrefix: '/product', targetNodeId: 'product' }] }),
+      node('product', 'Product API', 580, 120, { nodeType: 'service', latencyMs: 15, errorRate: 0, workers: 100, timeoutMs: 2000, maxRetries: 0, breakerPct: 0, breakerCooldownMs: 5000, onDependencyFailure: 'error' }),
+      node('suggestions', 'Suggestions', 870, 120, { nodeType: 'service', latencyMs: 40, errorRate: 0, workers: 5000 }),
     ],
     edges: [edge('client', 'gateway'), edge('gateway', 'product'), edge('product', 'suggestions')],
   },
@@ -32,6 +32,7 @@ export const optionalDependency: Drill = {
     { kind: 'number', id: 'workers', nodeIds: ['product'], field: 'workers', where: 'Product API', label: 'Workers', initial: 100, min: 50, max: 400, step: 50 },
   ],
   goal: { minSuccessPct: 99.5, maxP99Ms: 150, fromMs: 20_000, untilMs: 60_000, text: '99.5% of product pages load, with p99 latency under 150ms.' },
+  fix: { failure: 'fallback', breaker: 50 },
   hints: [
     'Look at the workers of the Product API. What are all of them doing?',
     'It takes two decisions: what to show when suggestions fail, and how long to keep asking a service that is down.',

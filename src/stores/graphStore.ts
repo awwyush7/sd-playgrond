@@ -265,7 +265,6 @@ export const useGraphStore = create<GraphStore>()(
           sourceHandle: connection.sourceHandle ?? undefined,
           targetHandle: connection.targetHandle ?? undefined,
           type: 'default',
-          style: { stroke: 'rgba(255,255,255,0.18)', strokeWidth: 1.5 },
         }
         const edges = [...state.edges, edge]
 

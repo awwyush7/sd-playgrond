@@ -11,7 +11,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^6.0.3",
+    "@fontsource-variable/archivo": "^6.0.3",
+    "@fontsource/b612-mono": "^6.0.1",
     "@supabase/supabase-js": "^2.121.0",
     "@xyflow/react": "^12.11.0",
     "clsx": "^2.1.1",

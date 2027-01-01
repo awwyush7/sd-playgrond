@@ -20,10 +20,10 @@ export const hotKey: Drill = {
   ],
   graph: {
     nodes: [
-      node('client', 'Readers', 0, 240, { nodeType: 'client', routes: [{ id: 'post', method: 'GET', path: '/posts', rps: 300, keys: 1000, hotKeyPct: 60 }] }),
-      node('api', 'Posts API', 220, 240, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 2000, timeoutMs: 3000, maxRetries: 0, backoffMs: 50 }),
-      node('router', 'Shard Router', 440, 240, { nodeType: 'load-balancer', algorithm: 'key-hash', copiesPerKey: 1 }),
-      ...SHARDS.map((id, i) => node(id, `Shard ${i + 1}`, 680, i * 160, shard)),
+      node('client', 'Readers', 0, 255, { nodeType: 'client', routes: [{ id: 'post', method: 'GET', path: '/posts', rps: 300, keys: 1000, hotKeyPct: 60 }] }),
+      node('api', 'Posts API', 280, 255, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 2000, timeoutMs: 3000, maxRetries: 0, backoffMs: 50 }),
+      node('router', 'Shard Router', 550, 255, { nodeType: 'load-balancer', algorithm: 'key-hash', copiesPerKey: 1 }),
+      ...SHARDS.map((id, i) => node(id, `Shard ${i + 1}`, 860, i * 170, shard)),
     ],
     edges: [edge('client', 'api'), edge('api', 'router'), ...SHARDS.map(id => edge('router', id))],
   },
@@ -36,8 +36,9 @@ export const hotKey: Drill = {
     { kind: 'number', id: 'retries', nodeIds: ['api'], field: 'maxRetries', where: 'Posts API', label: 'Retries', initial: 0, min: 0, max: 3, step: 1 },
   ],
   goal: { minSuccessPct: 99.5, maxP99Ms: 300, fromMs: 20_000, untilMs: 60_000, text: '99.5% of reads succeed, with p99 latency under 300ms.' },
+  fix: { copies: 3 },
   hints: [
-    'Compare the RPS of the four shards. Why is it so uneven?',
+    'Compare the traffic of the four shards. Why is it so uneven?',
     'All reads of the viral post go to one shard. Count how many reads each shard would get if two, three or four shards had a copy.',
   ],
   debrief: {

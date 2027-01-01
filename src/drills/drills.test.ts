@@ -80,6 +80,10 @@ describe.each(DRILLS)('$id', drill => {
     expect(verdict({}).passed).toBe(false)
   })
 
+  test('the reference fix passes', () => {
+    expect(verdict(drill.fix).passed).toBe(true)
+  })
+
   test.each(FIXES[drill.id])('fix passes: %o', changes => {
     expect(verdict(changes)).toMatchObject({ passed: true })
   })
@@ -87,4 +91,15 @@ describe.each(DRILLS)('$id', drill => {
   test.each(TRAPS[drill.id])('trap fails: %o', (changes, failedOn) => {
     expect(verdict(changes).failedOn).toEqual(failedOn)
   })
+})
+
+// The home page shows these without running eight simulations. If a drill or the engine changes on
+// purpose, `npx vitest run -u` writes them again.
+test('the stored strips are what the simulation really does', async () => {
+  const strips = Object.fromEntries(DRILLS.map(drill => [drill.id, {
+    broken: evaluate(drill, initialValues(drill)).strip,
+    fixed: evaluate(drill, { ...initialValues(drill), ...drill.fix }).strip,
+  }]))
+  const rows = Object.entries(strips).map(([id, s]) => `  "${id}": {\n    "broken": ${JSON.stringify(s.broken)},\n    "fixed": ${JSON.stringify(s.fixed)}\n  }`)
+  await expect(`{\n${rows.join(',\n')}\n}\n`).toMatchFileSnapshot('./strips.json')
 })

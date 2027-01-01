@@ -17,9 +17,9 @@ export const connectionPool: Drill = {
   graph: {
     nodes: [
       node('client', 'Customers', 0, 120, { nodeType: 'client', routes: [{ id: 'orders', method: 'GET', path: '/orders', rps: 80 }] }),
-      node('gateway', 'API Gateway', 230, 120, { nodeType: 'gateway', rules: [{ id: 'orders', method: 'GET', pathPrefix: '/orders', targetNodeId: 'orders' }] }),
-      node('orders', 'Orders API', 460, 120, { nodeType: 'service', latencyMs: 10, errorRate: 0, workers: 100, timeoutMs: 5000, maxRetries: 0 }),
-      node('db', 'Orders DB', 690, 120, { nodeType: 'database', queryLatencyMs: 40, connectionPoolSize: 3, maxThroughput: 500 }),
+      node('gateway', 'API Gateway', 290, 120, { nodeType: 'gateway', rules: [{ id: 'orders', method: 'GET', pathPrefix: '/orders', targetNodeId: 'orders' }] }),
+      node('orders', 'Orders API', 580, 120, { nodeType: 'service', latencyMs: 10, errorRate: 0, workers: 100, timeoutMs: 5000, maxRetries: 0 }),
+      node('db', 'Orders DB', 870, 120, { nodeType: 'database', queryLatencyMs: 40, connectionPoolSize: 3, maxThroughput: 500 }),
     ],
     edges: [edge('client', 'gateway'), edge('gateway', 'orders'), edge('orders', 'db')],
   },
@@ -31,6 +31,7 @@ export const connectionPool: Drill = {
     { kind: 'number', id: 'pool', nodeIds: ['db'], field: 'connectionPoolSize', where: 'Orders DB', label: 'Connection pool', initial: 3, min: 1, max: 8, step: 1 },
   ],
   goal: { minSuccessPct: 99.5, maxP99Ms: 150, fromMs: 20_000, untilMs: 60_000, text: '99.5% of requests succeed, with p99 latency under 150ms.' },
+  fix: { pool: 6 },
   hints: [
     'Compare the 40ms query time with the p99 on the Orders DB. Where is the rest of the time going?',
     'One connection can run 1000 / 40 = 25 queries a second. How many do 3 connections give you, and how many requests arrive?',

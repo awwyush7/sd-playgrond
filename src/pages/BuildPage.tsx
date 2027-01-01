@@ -118,47 +118,50 @@ function Builder() {
     const { nodes, addNode } = useGraphStore.getState()
     const middle = screenToFlowPosition({ x: box.left + box.width / 2, y: box.top + box.height / 2 })
     const last = nodes.reduce<AppNode | null>((a, n) => (a && a.position.x >= n.position.x ? a : n), null)
-    setSelected(addNode(type, last ? { x: last.position.x + 230, y: last.position.y } : { x: middle.x - 80, y: middle.y - 40 }))
+    setSelected(addNode(type, last ? { x: last.position.x + 280, y: last.position.y } : { x: middle.x - 80, y: middle.y - 40 }))
     setTimeout(() => void fitView({ padding: 0.15, maxZoom: 1.3 }), 50)
   }
 
   return (
     <div className="flex flex-col h-dvh overflow-hidden">
-      <SiteHeader />
-      <Toolbar onAdd={addToCanvas} />
-      <div className="flex flex-1 min-h-0">
-        <aside className="hidden md:flex w-[248px] flex-shrink-0 border-r border-white/10 flex-col overflow-hidden">
-          <Palette onAdd={addToCanvas} />
-          <div className="flex-1 border-t border-white/10 overflow-hidden"><ConfigPanel /></div>
-        </aside>
+      <SiteHeader wide />
+      <main className="flex flex-col flex-1 min-h-0">
+        <h1 className="sr-only">Build a system</h1>
+        <Toolbar onAdd={addToCanvas} />
+        <div className="flex flex-1 min-h-0">
+          <aside className="hidden md:flex w-[272px] flex-shrink-0 border-r border-line bg-page flex-col overflow-hidden">
+            <Palette onAdd={addToCanvas} />
+            <div className="flex-1 border-t border-line overflow-hidden"><ConfigPanel /></div>
+          </aside>
 
-        <div className="flex flex-col flex-1 min-w-0">
-          <div className="flex-1 relative overflow-hidden">
-            <Canvas locked={false} />
-            {notice && (
-              <div role={notice.isProblem ? 'alert' : 'status'} className={`absolute top-4 left-1/2 -translate-x-1/2 z-20 w-[min(460px,calc(100%-32px))] flex gap-4 rounded-md border bg-[#17181c] px-4 py-3 text-[14px] ${notice.isProblem ? 'border-orange-400/40 text-orange-200' : 'border-white/20 text-white/80'}`}>
-                <p>{notice.text}</p>
-                <button onClick={() => setNotice(null)} className="ml-auto text-white/70 hover:text-white self-start">Close</button>
-              </div>
-            )}
-            {empty && !notice && (
-              <div className="absolute inset-0 grid place-items-center pointer-events-none px-6">
-                <p className="max-w-[340px] text-center text-[15px] leading-relaxed text-white/60">
-                  Add a client and a service, and connect them by dragging from one dot to the other. Or open an example from Templates.
-                </p>
-              </div>
-            )}
-          </div>
-
-          {selected && (
-            <div className="md:hidden max-h-[45dvh] flex flex-col border-t border-white/15 bg-[#121317]">
-              <button onClick={() => setSelected(null)} className="self-end px-4 pt-2 text-[14px] text-white/70">Done</button>
-              <div className="overflow-y-auto"><ConfigPanel /></div>
+          <div className="flex flex-col flex-1 min-w-0">
+            <div className="flex-1 relative overflow-hidden">
+              <Canvas locked={false} />
+              {notice && (
+                <div role={notice.isProblem ? 'alert' : 'status'} className={`absolute top-4 left-1/2 -translate-x-1/2 z-20 w-[min(460px,calc(100%-32px))] flex gap-4 rounded-[6px] border-[1.5px] bg-plate px-4 py-3 text-[15px] leading-snug ${notice.isProblem ? 'border-warn text-warn-ink' : 'border-line-strong text-ink'}`}>
+                  <p>{notice.text}</p>
+                  <button onClick={() => setNotice(null)} className="ml-auto text-ink-2 hover:text-ink self-start">Close</button>
+                </div>
+              )}
+              {empty && !notice && (
+                <div className="absolute inset-0 grid place-items-center pointer-events-none px-6">
+                  <p className="max-w-[380px] text-center text-[17px] leading-[1.5] text-ink-2">
+                    Add a client and a service, and connect them by dragging from one dot to the other. Or open an example from Templates.
+                  </p>
+                </div>
+              )}
             </div>
-          )}
-          {status === 'inspecting' ? <InspectPanel /> : status === 'running' && <MetricsBar />}
+
+            {selected && (
+              <div className="md:hidden max-h-[45dvh] flex flex-col border-t border-line-strong bg-page">
+                <button onClick={() => setSelected(null)} className="self-end px-4 pt-2 text-[14px] text-ink-2">Done</button>
+                <div className="overflow-y-auto"><ConfigPanel /></div>
+              </div>
+            )}
+            {status === 'inspecting' ? <InspectPanel /> : status === 'running' && <MetricsBar />}
+          </div>
         </div>
-      </div>
+      </main>
     </div>
   )
 }

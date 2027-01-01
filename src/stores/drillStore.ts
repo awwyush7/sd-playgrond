@@ -95,6 +95,8 @@ export const useDrillStore = create<DrillState & DrillActions>()((set, get) => (
     if (get().drill !== drill) return  // the user left while the replays were running
     set(s => ({ testing: false, attempts: [...s.attempts, { values, verdict }] }))
     useProgressStore.getState().recordTest(drill.id, verdict.passed)
+    // Start the live system over, or it would show the backlog from before the fix for a while
+    if (verdict.passed) get().replay()
   },
 
   showHint: () => {

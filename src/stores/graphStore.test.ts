@@ -82,6 +82,20 @@ describe('templates', () => {
   })
 })
 
+// Small drawings of the examples for the home page, which does not load the editor
+test('the stored shapes of the examples match the examples', async () => {
+  const rows = TEMPLATES.map(({ id }) => {
+    loadTemplate(id)
+    const { nodes, edges } = store()
+    const shape = {
+      nodes: nodes.map(n => [n.position.x, n.position.y]),
+      edges: edges.map(e => [e.source, e.target].map(end => nodes.findIndex(n => n.id === end))),
+    }
+    return `  "${id}": ${JSON.stringify(shape)}`
+  })
+  await expect(`{\n${rows.join(',\n')}\n}\n`).toMatchFileSnapshot('../data/templateShapes.json')
+})
+
 describe('shared links', () => {
   const pack = (value: unknown) => LZString.compressToEncodedURIComponent(JSON.stringify(value))
   const route = { id: 'r', method: 'GET', path: '/', rps: 1e9 }

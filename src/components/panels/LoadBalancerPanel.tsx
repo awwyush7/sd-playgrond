@@ -1,6 +1,6 @@
 import { useGraphStore } from '../../stores/graphStore'
 import type { LoadBalancerConfig } from '../../types'
-import { Field, FieldSet, NumberInput, Select } from './ClientPanel'
+import { Field, NumberInput, Select } from './fields'
 
 export function LoadBalancerPanel({ nodeId }: { nodeId: string }) {
   const node = useGraphStore(s => s.nodes.find(n => n.id === nodeId))
@@ -34,22 +34,11 @@ export function LoadBalancerPanel({ nodeId }: { nodeId: string }) {
         </Field>
       )}
 
-      <FieldSet label={`Targets (${targets.length})`}>
-        {targets.length === 0 ? (
-          <p className="text-[12px] text-white/55">
-            Connect it to the nodes that should share the traffic
-          </p>
-        ) : (
-          <div className="space-y-1">
-            {targets.map(t => t && (
-              <div key={t.id} className="flex items-center gap-2 px-2 py-1 rounded bg-white/[0.03] border border-white/10">
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-400/60" />
-                <span className="text-[12px] text-white/60 font-mono">{t.data.label}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </FieldSet>
+      <p className="text-[13px] leading-relaxed text-ink-2">
+        {targets.length === 0
+          ? 'Connect it to the nodes that should share the traffic.'
+          : `Shares the traffic between ${targets.map(t => t!.data.label).join(', ')}.`}
+      </p>
     </div>
   )
 }

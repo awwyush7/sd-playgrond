@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { formatRoute } from '../../app/route'
 import { describeSolve, type DrillProgress } from '../../drills/progress'
 import type { Drill } from '../../drills/types'
+import { outline } from '../layout/buttons'
 
 // Never names the cause, so the person who gets it can still try the drill
 function resultText(drill: Drill, progress: DrillProgress): string {
@@ -24,7 +25,7 @@ export function ShareResult({ drill, progress }: { drill: Drill; progress: Drill
   }
 
   return (
-    <button onClick={share} className="rounded-md border border-white/20 text-white/85 text-[14px] px-3 py-2 hover:border-white/50">
+    <button onClick={share} className={`${outline} text-[15px] px-4 py-2.5`}>
       <span aria-live="polite">{copied ? 'Copied' : 'Copy my result'}</span>
     </button>
   )

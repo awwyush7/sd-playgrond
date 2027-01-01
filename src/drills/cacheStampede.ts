@@ -17,9 +17,9 @@ export const cacheStampede: Drill = {
   graph: {
     nodes: [
       node('client', 'Visitors', 0, 120, { nodeType: 'client', routes: [{ id: 'home', method: 'GET', path: '/home', rps: 500 }] }),
-      node('web', 'Home API', 230, 120, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 2000, timeoutMs: 1500, maxRetries: 0 }),
-      node('cache', 'Page Cache', 460, 120, { nodeType: 'cache', hitRate: 0, hitLatencyMs: 2, missLatencyMs: 2, ttlMs: 10_000, coalesce: 'off' }),
-      node('db', 'Products DB', 690, 120, { nodeType: 'database', queryLatencyMs: 300, connectionPoolSize: 20, maxThroughput: 20 }),
+      node('web', 'Home API', 290, 120, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 2000, timeoutMs: 1500, maxRetries: 0 }),
+      node('cache', 'Page Cache', 580, 120, { nodeType: 'cache', hitRate: 0, hitLatencyMs: 2, missLatencyMs: 2, ttlMs: 10_000, coalesce: 'off' }),
+      node('db', 'Products DB', 870, 120, { nodeType: 'database', queryLatencyMs: 300, connectionPoolSize: 20, maxThroughput: 20 }),
     ],
     edges: [edge('client', 'web'), edge('web', 'cache'), edge('cache', 'db')],
   },
@@ -32,6 +32,7 @@ export const cacheStampede: Drill = {
     { kind: 'number', id: 'timeout', nodeIds: ['web'], field: 'timeoutMs', where: 'Home API', label: 'Cache timeout', initial: 1500, min: 500, max: 2000, step: 250, unit: 'ms' },
   ],
   goal: { minSuccessPct: 99.9, maxP99Ms: 600, fromMs: 15_000, untilMs: 75_000, text: '99.9% of page loads succeed, with p99 latency under 600ms.' },
+  fix: { coalesce: 'on' },
   hints: [
     'Watch the Products DB for ten seconds. How many queries does it get while the cache is working, and how many right after the page expires?',
     'Every visitor wants the same page. How many times does the database need to build it?',

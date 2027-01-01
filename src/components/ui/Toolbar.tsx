@@ -6,6 +6,7 @@ import { useSimulationStore } from '../../stores/simulationStore'
 import type { NodeType } from '../../types'
 import { cn } from '../../utils/cn'
 import { loadTemplate } from '../../utils/templates'
+import { solid } from '../layout/buttons'
 import { PALETTE_ITEMS } from './paletteItems'
 import { stepHistory } from './stepHistory'
 
@@ -32,7 +33,7 @@ export function Toolbar({ onAdd }: { onAdd: (type: NodeType) => void }) {
   }
 
   return (
-    <div role="toolbar" aria-label="Builder" className="flex items-center gap-1 h-12 px-3 border-b border-white/10 flex-shrink-0 max-md:overflow-x-auto">
+    <div role="toolbar" aria-label="Builder" className="flex items-center gap-1 h-14 px-4 border-b border-line bg-page flex-shrink-0 max-md:overflow-x-auto">
       <Tool onClick={running ? stopSimulation : () => startSimulation()} disabled={!running && !canRun} look="primary">
         {running ? 'Stop' : 'Run'}
       </Tool>
@@ -45,7 +46,7 @@ export function Toolbar({ onAdd }: { onAdd: (type: NodeType) => void }) {
         </div>
       )}
       {!running && !empty && errors.length > 0 && (
-        <p className="text-[13px] text-orange-200 ml-2 truncate max-w-[420px] max-md:hidden" title={errors.map(e => e.message).join('\n')}>
+        <p className="text-[14px] text-warn-ink ml-3 truncate max-w-[440px] max-md:hidden" title={errors.map(e => e.message).join('\n')}>
           Cannot run yet: {errors[0].message}{errors.length > 1 && ` (and ${errors.length - 1} more)`}
         </p>
       )}
@@ -104,7 +105,7 @@ function SavedMenu({ close, replaceCanvas }: { close: () => void; replaceCanvas:
     <>
       {!empty && (
         <form
-          className="flex gap-2 p-3 border-b border-white/10"
+          className="flex gap-2 p-3 border-b border-line"
           onSubmit={e => {
             e.preventDefault()
             if (save(name.trim(), useGraphStore.getState().serializeToURL())) { setName(''); setProblem(null) }
@@ -113,22 +114,22 @@ function SavedMenu({ close, replaceCanvas }: { close: () => void; replaceCanvas:
         >
           <input
             aria-label="Name for this system" placeholder="Name this system" required pattern=".*\S.*" maxLength={NAME_LIMIT} value={name} onChange={e => setName(e.target.value)}
-            className="min-w-0 flex-1 rounded-md border border-white/20 bg-[#0e0f12] px-2.5 py-1.5 text-[14px] text-white placeholder:text-white/40"
+            className="min-w-0 flex-1 rounded-[5px] border border-line-strong bg-page px-2.5 h-9 text-[14px] text-ink placeholder:text-ink-3"
           />
-          <button className="rounded-md bg-white text-black text-[14px] font-medium px-3 hover:bg-white/85">{replaces ? 'Replace' : 'Save'}</button>
+          <button className={`${solid} text-[14px] px-3.5`}>{replaces ? 'Replace' : 'Save'}</button>
         </form>
       )}
-      {problem && <p role="alert" className="px-3 py-2 text-[13px] text-orange-200">{problem}</p>}
-      {systems.length === 0 && <p className="px-3 py-4 text-[14px] text-white/55">Nothing saved yet. Your current canvas is kept in this browser by itself.</p>}
+      {problem && <p role="alert" className="px-3 py-2 text-[13px] text-warn-ink">{problem}</p>}
+      {systems.length === 0 && <p className="px-3 py-4 text-[14px] text-ink-3">Nothing saved yet. Your current canvas is kept in this browser by itself.</p>}
       {systems.map(system => (
-        <div key={system.name} className="flex items-center hover:bg-white/[0.05]">
+        <div key={system.name} className="flex items-center hover:bg-hover">
           <div className="flex-1 min-w-0">
             <MenuItem
               title={system.name} onClick={() => open(system)}
               detail={new Date(system.savedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
             />
           </div>
-          <button onClick={() => remove(system.name)} aria-label={`Delete ${system.name}`} className="px-3 py-2 text-[13px] text-white/50 hover:text-white">Delete</button>
+          <button onClick={() => remove(system.name)} aria-label={`Delete ${system.name}`} className="px-3 py-2 text-[13px] text-ink-2 hover:text-ink">Delete</button>
         </div>
       ))}
     </>
@@ -137,7 +138,7 @@ function SavedMenu({ close, replaceCanvas }: { close: () => void; replaceCanvas:
 
 // ─── Small parts ─────────────────────────────────────────────────────────────
 
-const Divider = () => <div className="w-px h-5 bg-white/10 mx-1.5 flex-shrink-0" />
+const Divider = () => <div className="w-px h-5 bg-hover mx-1.5 flex-shrink-0" />
 
 interface ToolProps {
   onClick: () => void
@@ -153,9 +154,9 @@ function Tool({ onClick, disabled, pressed, title, look = 'plain', children }: T
     <button
       onClick={onClick} disabled={disabled} title={title} aria-pressed={pressed}
       className={cn(
-        'h-8 px-3 rounded-md text-[13px] font-medium whitespace-nowrap flex-shrink-0 disabled:opacity-35',
-        look === 'primary' ? 'bg-white text-black enabled:hover:bg-white/85' : 'text-white/75 enabled:hover:text-white enabled:hover:bg-white/[0.07]',
-        pressed && 'bg-white/10 text-white',
+        'h-9 rounded-[5px] text-[14px] whitespace-nowrap flex-shrink-0',
+        look === 'primary' ? `${solid} px-5` : 'px-3 font-medium text-ink-2 enabled:hover:text-ink enabled:hover:bg-hover disabled:opacity-40',
+        pressed && 'bg-hover text-ink',
       )}
     >
       {children}
@@ -187,13 +188,13 @@ function Menu({ label, children }: { label: string; children: (close: () => void
     <div className="relative flex-shrink-0" ref={ref}>
       <button
         onClick={() => setOpen(!open)} aria-expanded={open}
-        className={cn('h-8 px-3 rounded-md text-[13px] font-medium text-white/75 hover:text-white hover:bg-white/[0.07]', open && 'bg-white/10 text-white')}
+        className={cn('h-9 px-3 rounded-[5px] text-[14px] font-medium text-ink-2 hover:text-ink hover:bg-hover', open && 'bg-hover text-ink')}
       >
         {label}
       </button>
       {/* On a phone the toolbar scrolls sideways, which would cut off a menu that is placed inside it */}
       {open && (
-        <div className="z-50 max-h-[60dvh] overflow-y-auto rounded-md border border-white/15 bg-[#17181c] shadow-2xl py-1 max-md:fixed max-md:inset-x-3 max-md:top-[100px] md:absolute md:right-0 md:top-full md:mt-1.5 md:w-[320px]">
+        <div className="z-50 max-h-[60dvh] overflow-y-auto rounded-[6px] border border-line-strong bg-plate shadow-[0_12px_32px_rgb(0_0_0/0.18)] py-1.5 max-md:fixed max-md:inset-x-3 max-md:top-[116px] md:absolute md:right-0 md:top-full md:mt-1.5 md:w-[320px]">
           {children(() => setOpen(false))}
         </div>
       )}
@@ -203,9 +204,9 @@ function Menu({ label, children }: { label: string; children: (close: () => void
 
 function MenuItem({ title, detail, onClick }: { title: string; detail: string; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="block w-full text-left px-3 py-2 hover:bg-white/[0.05]">
-      <span className="block text-[14px] text-white truncate">{title}</span>
-      <span className="block text-[13px] text-white/55">{detail}</span>
+    <button onClick={onClick} className="block w-full text-left px-3 py-2 hover:bg-hover">
+      <span className="block text-[15px] font-medium text-ink truncate">{title}</span>
+      <span className="block text-[14px] text-ink-2">{detail}</span>
     </button>
   )
 }

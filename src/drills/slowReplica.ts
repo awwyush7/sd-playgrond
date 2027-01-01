@@ -21,11 +21,11 @@ export const slowReplica: Drill = {
   graph: {
     nodes: [
       node('client', 'Users', 0, 160, { nodeType: 'client', routes: [{ id: 'search', method: 'GET', path: '/search', rps: 100 }] }),
-      node('web', 'Web App', 220, 160, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 1000, timeoutMs: 3000, maxRetries: 0, backoffMs: 20 }),
-      node('lb', 'Load Balancer', 440, 160, { nodeType: 'load-balancer', algorithm: 'round-robin' }),
-      node('search-a', 'Search A', 680, 0, replica),
-      node('search-b', 'Search B', 680, 160, replica),
-      node('search-c', 'Search C', 680, 320, replica),
+      node('web', 'Web App', 280, 160, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 1000, timeoutMs: 3000, maxRetries: 0, backoffMs: 20 }),
+      node('lb', 'Load Balancer', 550, 160, { nodeType: 'load-balancer', algorithm: 'round-robin' }),
+      node('search-a', 'Search A', 860, 0, replica),
+      node('search-b', 'Search B', 860, 160, replica),
+      node('search-c', 'Search C', 860, 320, replica),
     ],
     edges: [edge('client', 'web'), edge('web', 'lb'), ...REPLICAS.map(id => edge('lb', id))],
   },
@@ -38,6 +38,7 @@ export const slowReplica: Drill = {
     { kind: 'number', id: 'workers', nodeIds: REPLICAS, field: 'workers', where: 'Each search server', label: 'Workers', initial: 8, min: 4, max: 32, step: 4 },
   ],
   goal: { minSuccessPct: 99.5, maxP99Ms: 600, fromMs: 20_000, untilMs: 60_000, text: '99.5% of searches succeed, with p99 latency under 600ms.' },
+  fix: { algorithm: 'least-connections', timeout: 200, retries: 1 },
   hints: [
     'Compare the three search servers. All of them receive the same traffic. Do all of them finish it?',
     'Least connections sends less traffic to a busy server, but it still sends some. What should happen to a request that lands there?',

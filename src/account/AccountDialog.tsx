@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import { outline } from '../components/layout/buttons'
 import { Dialog } from '../components/layout/Dialog'
 import { loadSession, useAccountStore } from './accountStore'
 
-const button = 'rounded-md border border-white/20 text-white/85 text-[14px] px-3 py-2 hover:border-white/50 disabled:opacity-50'
+const button = `${outline} text-[14px] px-3.5 py-2`
 
 const SYNC_TEXT = {
   syncing: 'Saving your latest changes…',
@@ -33,11 +34,11 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog title="Your account" onClose={onClose}>
-      <p className="mt-2 text-[15px] text-white break-all">{name}</p>
+      <p className="mt-2 text-[15px] text-ink break-all">{name}</p>
       <p className="mt-1 text-[14px] leading-relaxed" aria-live="polite">{SYNC_TEXT[sync]}</p>
 
       {refused.length > 0 && (
-        <p className="mt-3 text-[14px] leading-relaxed text-orange-200">
+        <p className="mt-3 text-[14px] leading-relaxed text-warn-ink">
           Only in this browser: {refused.join(', ')}. {refused.length === 1 ? 'It is' : 'They are'} too large for your account, or your account already holds 200 systems.
         </p>
       )}
@@ -51,7 +52,7 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
       )}
       {asking === 'sign-out' && (
         <div className="mt-5">
-          <p className="text-[14px] leading-relaxed text-orange-200">Your latest changes could not be saved to your account. If you sign out now, they are lost.</p>
+          <p className="text-[14px] leading-relaxed text-warn-ink">Your latest changes could not be saved to your account. If you sign out now, they are lost.</p>
           <div className="mt-3 flex gap-2">
             <button className={button} onClick={() => setAsking(null)}>Stay signed in</button>
             <button disabled={busy} className={button} onClick={() => signOut(true)}>Sign out and lose them</button>
@@ -60,15 +61,15 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
       )}
       {asking === 'delete' && (
         <div className="mt-5">
-          <p className="text-[14px] leading-relaxed text-orange-200">This deletes your account, and the progress and systems stored in it. It cannot be undone. The copy in this browser stays.</p>
+          <p className="text-[14px] leading-relaxed text-warn-ink">This deletes your account, and the progress and systems stored in it. It cannot be undone. The copy in this browser stays.</p>
           <div className="mt-3 flex gap-2">
             <button className={button} onClick={() => setAsking(null)}>Keep my account</button>
             <button disabled={busy} className={button} onClick={() => run(async () => { await (await loadSession()).deleteAccount() })}>Delete it</button>
           </div>
         </div>
       )}
-      {asking === null && <p className="mt-4 text-[13px] leading-relaxed text-white/50">Signing out removes your progress, saved systems and canvas from this browser. They stay in your account, with the canvas as a saved system.</p>}
-      {error && <p role="alert" className="mt-4 text-[14px] text-orange-200">{error}</p>}
+      {asking === null && <p className="mt-4 text-[13px] leading-relaxed text-ink-3">Signing out removes your progress, saved systems and canvas from this browser. They stay in your account, with the canvas as a saved system.</p>}
+      {error && <p role="alert" className="mt-4 text-[14px] text-warn-ink">{error}</p>}
     </Dialog>
   )
 }

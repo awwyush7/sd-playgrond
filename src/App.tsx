@@ -14,7 +14,7 @@ const BuildPage = lazyPage(() => import('./pages/BuildPage'))
 function App() {
   const route = useRouteStore(s => s.route)
   useEffect(() => { document.title = titleOf(route) }, [route])
-  return <Suspense fallback={<p className="p-6 text-[14px] text-white/55">Loading…</p>}>{pageFor(route)}</Suspense>
+  return <Suspense fallback={<p className="p-6 text-[14px] text-ink-3">Loading…</p>}>{pageFor(route)}</Suspense>
 }
 
 function pageFor(route: ReturnType<typeof useRouteStore.getState>['route']) {

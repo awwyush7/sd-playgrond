@@ -3,13 +3,9 @@ import { useStore } from '@xyflow/react'
 import { useSimulationStore } from '../../stores/simulationStore'
 import type { AnimatedPacket } from '../../types'
 
-const PACKET_COLOR: Record<AnimatedPacket['kind'], string> = {
-  request: '#22C55E',
-  retry: '#F59E0B',
-  failure: '#EF4444',
-}
 
 const FAILURE_FADE_MS = 600
+const FALL_PX = 34
 
 type Point = { x: number; y: number }
 
@@ -50,6 +46,16 @@ export function PacketOverlay() {
     const ro = new ResizeObserver(resizeCanvas)
     if (canvas.parentElement) ro.observe(canvas.parentElement)
 
+    // Read on every frame, so the dots follow when the user switches between light and dark
+    let plate = ''
+    let colors: Record<AnimatedPacket['kind'], string> = { request: '', retry: '', failure: '' }
+    function readColors() {
+      const style = getComputedStyle(document.documentElement)
+      const color = (name: string) => style.getPropertyValue(name).trim()
+      plate = color('--plate')
+      colors = { request: color('--ok'), retry: color('--warn'), failure: color('--fail') }
+    }
+
     function getEdgePoint(edgeId: string, t: number): Point | null {
       const pathEl = canvas?.parentElement?.querySelector<SVGPathElement>(
         `.react-flow__edge[data-id="${edgeId}"] .react-flow__edge-path`
@@ -68,7 +74,8 @@ export function PacketOverlay() {
       } catch { return null }
     }
 
-    function getNodeCenter(nodeId: string): Point | null {
+    // Where a failed request drops off the node
+    function getNodeBottom(nodeId: string): Point | null {
       const el = canvas?.parentElement?.querySelector<HTMLElement>(
         `.react-flow__node[data-id="${nodeId}"]`
       )
@@ -78,33 +85,29 @@ export function PacketOverlay() {
       const dpr = window.devicePixelRatio
       return {
         x: (rect.left + rect.width / 2 - cr.left) * dpr,
-        y: (rect.top + rect.height / 2 - cr.top) * dpr,
+        y: (rect.bottom - cr.top) * dpr,
       }
     }
 
     function drawDot(ctx: CanvasRenderingContext2D, pos: Point, color: string, alpha: number) {
       const dpr = window.devicePixelRatio
-      const r = 4.5 * dpr * Math.min(1, Math.max(0.5, zoomRef.current))
+      const r = 5 * dpr * Math.min(1, Math.max(0.5, zoomRef.current))
       ctx.save()
       ctx.globalAlpha = alpha
-      ctx.shadowColor = color
-      ctx.shadowBlur = 10 * dpr
       ctx.fillStyle = color
+      ctx.strokeStyle = plate
+      ctx.lineWidth = 1.5 * dpr
       ctx.beginPath()
       ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2)
       ctx.fill()
-      ctx.shadowBlur = 0
-      ctx.fillStyle = '#ffffff'
-      ctx.globalAlpha = alpha * 0.9
-      ctx.beginPath()
-      ctx.arc(pos.x, pos.y, r * 0.38, 0, Math.PI * 2)
-      ctx.fill()
+      ctx.stroke()
       ctx.restore()
     }
 
     function draw() {
       if (!canvas || !ctx) return
       ctx.clearRect(0, 0, canvas.width, canvas.height)
+      readColors()
 
       const now = Date.now()
 
@@ -112,13 +115,14 @@ export function PacketOverlay() {
         const elapsed = now - packet.startedAt
         if (packet.kind === 'failure') {
           const alpha = 1 - elapsed / FAILURE_FADE_MS
-          const pos = alpha > 0 ? getNodeCenter(packet.nodeId) : null
-          if (pos) drawDot(ctx, pos, PACKET_COLOR.failure, alpha)
+          const pos = alpha > 0 && alpha <= 1 ? getNodeBottom(packet.nodeId) : null
+          if (pos) pos.y += (1 - alpha) * FALL_PX * window.devicePixelRatio * zoomRef.current
+          if (pos) drawDot(ctx, pos, colors.failure, alpha)
           continue
         }
         const progress = elapsed / packet.transitMs
         const pos = packet.edgeId && progress <= 1 ? getEdgePoint(packet.edgeId, progress) : null
-        if (pos) drawDot(ctx, pos, PACKET_COLOR[packet.kind], 1)
+        if (pos) drawDot(ctx, pos, colors[packet.kind], 1)
       }
 
       animFrameRef.current = requestAnimationFrame(draw)

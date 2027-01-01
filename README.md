@@ -21,13 +21,16 @@ Built for engineers and learners who want to build intuition about how distribut
 
 A drill is one file in `src/drills/`. "Test this fix" replays the whole incident three times with different traffic, and all three runs must meet the goal. `drills.test.ts` checks that each drill starts broken, that the fixes pass, and that the fixes the debrief calls wrong really fail. Add those cases for every new drill.
 
+The strips on the home page are one minute of every drill, before and after the fix, taken from the simulation. `drills.test.ts` keeps them in `src/drills/strips.json`. After a wanted change to a drill or the engine, run `npx vitest run -u`.
+
 ---
 
 ## What it does
 
 - **Drag-and-drop canvas** — place Clients, API Gateways, Load Balancers, Services, Caches, and Databases
-- **Live packet animation** — dots travel the edges at configurable speed, colored by outcome (green = success, red = error, orange = dropped)
-- **Per-node metrics** — RPS, error rate, P99 latency, queue length and busy workers or connections
+- **Live canvas** — dots for requests, retries and failures, and lines that are as thick as the traffic in them
+- **Light and dark mode** — follows the device, with a switch in the header
+- **Per-node numbers** — traffic, failures, p99 latency, waiting requests and busy workers or connections
 - **Routing rules** — configure path-prefix rules on gateways; watch unmatched requests drop
 - **Multi-route clients** — each client sends multiple request types (method + path + RPS) independently
 - **Inspect mode** — step through a single request hop-by-hop, seeing every routing decision
@@ -111,7 +114,8 @@ src/
     canvas/       # The canvas and its key
     drill/        # Drill panel, live charts, sharing a result
     home/         # The live incident on the home page
-    nodes/        # One component per node type
+    nodes/        # The node on the canvas, and the words it uses
+    system/       # Lamps, station boards, outage strips and traffic bars
     panels/       # Settings for each node type
     ui/           # Builder parts: toolbar, palette, metrics, inspect
   drills/         # One file per drill, the code that judges a fix, and the progress format

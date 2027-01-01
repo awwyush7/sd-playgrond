@@ -10,11 +10,11 @@ export function AccountButton() {
   const [accountOpen, setAccountOpen] = useState(false)
   if (!accountsEnabled || status === 'starting') return null
 
-  const style = 'text-[14px] text-white/75 hover:text-white whitespace-nowrap'
+  const style = 'h-9 px-2 text-[15px] text-ink-2 hover:text-ink whitespace-nowrap'
   return (
     <>
       {status === 'signed-in'
-        ? <button onClick={() => setAccountOpen(true)} className={style}>Account{sync === 'failed' && <span className="text-orange-300"> (not synced)</span>}</button>
+        ? <button onClick={() => setAccountOpen(true)} className={style}>Account{sync === 'failed' && <span className="text-warn-ink"> (not synced)</span>}</button>
         : <button onClick={openSignIn} className={style}>Sign in</button>}
       {status === 'signed-out' && dialogOpen && <SignInDialog />}
       {status === 'signed-in' && waitingFor !== null && <TakeOverDialog other={waitingFor} />}

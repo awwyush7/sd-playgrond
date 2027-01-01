@@ -1,6 +1,6 @@
 import { useGraphStore } from '../../stores/graphStore'
 import type { DatabaseConfig } from '../../types'
-import { Field, NumberInput } from './ClientPanel'
+import { Field, NumberInput } from './fields'
 
 export function DatabasePanel({ nodeId }: { nodeId: string }) {
   const node = useGraphStore(s => s.nodes.find(n => n.id === nodeId))

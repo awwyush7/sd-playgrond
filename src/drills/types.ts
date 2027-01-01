@@ -1,4 +1,5 @@
 import type { AppNode, AppEdge, Disturbance } from '../types'
+import type { Strip } from './strip'
 
 export type KnobValue = number | string
 export type KnobValues = Record<string, KnobValue>
@@ -42,6 +43,7 @@ export interface Drill {
   liveFromMs: number    // the canvas opens at this moment, with the system already failing
   knobs: Knob[]
   goal: { minSuccessPct: number; maxP99Ms: number; fromMs: number; untilMs: number; text: string }
+  fix: KnobValues      // one set of settings that solves it; there may be others
   hints: string[]
   debrief: {
     cause: string
@@ -56,4 +58,5 @@ export interface Verdict {
   successPct: number
   p99Ms: number
   failedOn: Array<'success' | 'latency'>
+  strip: Strip  // what the incident looks like with these settings
 }

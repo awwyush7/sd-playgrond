@@ -17,8 +17,8 @@ export const loadShedding: Drill = {
   graph: {
     nodes: [
       node('client', 'Fans', 0, 120, { nodeType: 'client', routes: [{ id: 'buy', method: 'POST', path: '/tickets', rps: 130 }] }),
-      node('web', 'Web App', 230, 120, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 3000, timeoutMs: 5000, maxRetries: 0, backoffMs: 200 }),
-      node('tickets', 'Ticket API', 460, 120, { nodeType: 'service', latencyMs: 200, errorRate: 0, workers: 20, queueLimit: 1000 }),
+      node('web', 'Web App', 290, 120, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 3000, timeoutMs: 5000, maxRetries: 0, backoffMs: 200 }),
+      node('tickets', 'Ticket API', 580, 120, { nodeType: 'service', latencyMs: 200, errorRate: 0, workers: 20, queueLimit: 1000 }),
     ],
     edges: [edge('client', 'web'), edge('web', 'tickets')],
   },
@@ -31,6 +31,7 @@ export const loadShedding: Drill = {
     { kind: 'number', id: 'workers', nodeIds: ['tickets'], field: 'workers', where: 'Ticket API', label: 'Workers', initial: 20, min: 10, max: 24, step: 2 },
   ],
   goal: { minSuccessPct: 75, maxP99Ms: 1500, fromMs: 40_000, untilMs: 90_000, text: 'At least 75% of purchases succeed, with p99 latency under 1.5 seconds.' },
+  fix: { queue: 40 },
   hints: [
     'The line holds 1000 purchases and 100 are finished every second. How long does a new purchase wait?',
     'The Web App gives up after 5 seconds, but the purchase stays in line. Who are the 100 finished purchases a second for?',

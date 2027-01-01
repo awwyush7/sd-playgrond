@@ -24,6 +24,7 @@ S = one cycle, M = two or three cycles.
 - [x] Home page, navigation between pages, autosave and undo in the builder.
 - [x] Drill: overload and load shedding.
 - [x] Optional accounts with Supabase. The site must keep working fully without an account.
+- [x] New look with light and dark mode. The rules are in `CLAUDE.md` under “Look”.
 - [ ] Switch accounts on. Blocked until Ayush has created the Supabase project (docs/accounts.md).
 
 ## Later (v1)
