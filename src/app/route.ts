@@ -8,6 +8,7 @@ export type Route =
   | { page: 'drill'; id: string }
   | { page: 'build'; graph?: string; template?: string }
   | { page: 'progress' }
+  | { page: 'how' }
   | { page: 'privacy' }
 
 export function parseRoute(search: string): Route {
@@ -24,6 +25,7 @@ export function parseRoute(search: string): Route {
       return template ? { page: 'build', template } : { page: 'build' }
     }
     case 'progress': return { page: 'progress' }
+    case 'how-it-works': return { page: 'how' }
     case 'privacy': return { page: 'privacy' }
     default: return { page: 'home' }
   }
@@ -37,6 +39,7 @@ export function formatRoute(route: Route): string {
       if (route.graph) return `/?g=${route.graph}`
       return route.template ? `/?view=build&template=${route.template}` : '/?view=build'
     case 'progress': return '/?view=progress'
+    case 'how': return '/?view=how-it-works'
     case 'privacy': return '/?view=privacy'
   }
 }
@@ -47,6 +50,7 @@ export function titleOf(route: Route): string {
     case 'drill': return `${findDrill(route.id)?.title ?? 'Drill'} | SD Playground`
     case 'build': return 'Build a system | SD Playground'
     case 'progress': return 'Your progress | SD Playground'
+    case 'how': return 'How it works | SD Playground'
     case 'privacy': return 'Privacy | SD Playground'
   }
 }

@@ -94,6 +94,8 @@ npm run preview # preview the production build locally
 
 ## How the simulation works
 
+The site has a shorter version of this on its “How it works” page (`src/pages/HowPage.tsx`). Change both.
+
 `src/simulation/engine.ts` is a discrete-event simulation. It runs on simulated time with a seeded random generator, so the same graph and seed always give the same result.
 
 - **Traffic** arrives at random (Poisson), so requests bunch up as they do in production.
@@ -119,7 +121,7 @@ The dots on the canvas are a sample of the simulated requests. The numbers count
 ```
 src/
   app/            # Routes. Pages live in the query string
-  pages/          # Home, Drill, Build, Progress, Privacy
+  pages/          # Home, Drill, Build, Progress, How it works, Privacy
   account/        # Optional sign-in and sync. Not loaded unless it is configured
   components/
     canvas/       # The canvas and its key

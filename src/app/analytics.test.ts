@@ -47,6 +47,7 @@ describe('page views', () => {
     [{ page: 'build' }, '/build'],
     [{ page: 'build', template: 'db-overload' }, '/build/db-overload'],
     [{ page: 'progress' }, '/progress'],
+    [{ page: 'how' }, '/how-it-works'],
     [{ page: 'privacy' }, '/privacy'],
   ])('%o is counted under its own name', async (route, name) => {
     const { countPage } = await start()

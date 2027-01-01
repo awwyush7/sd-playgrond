@@ -4,6 +4,7 @@ import { lazyPage } from './app/lazyPage'
 import { titleOf } from './app/route'
 import { findDrill } from './drills'
 import { HomePage } from './pages/HomePage'
+import { HowPage } from './pages/HowPage'
 import { PrivacyPage } from './pages/PrivacyPage'
 import { ProgressPage } from './pages/ProgressPage'
 import { useRouteStore } from './stores/routeStore'
@@ -27,6 +28,7 @@ function pageFor(route: ReturnType<typeof useRouteStore.getState>['route']) {
     case 'drill': return <DrillPage drill={findDrill(route.id)!} />
     case 'build': return <BuildPage />
     case 'progress': return <ProgressPage />
+    case 'how': return <HowPage />
     case 'privacy': return <PrivacyPage />
   }
 }

@@ -27,12 +27,31 @@ S = one cycle, M = two or three cycles.
 - [x] New look with light and dark mode. The rules are in `CLAUDE.md` under “Look”.
 - [ ] Switch accounts on. Blocked until Ayush has created the Supabase project (docs/accounts.md).
 
+## Launch (proposed by Claude on 2 January 2027, for Ayush to change)
+
+Similar sites also check a fix with a simulation. What we can be best at is saying why a fix is not enough, so that comes first.
+
+- [x] (M) A failed attempt says why it is not enough, and the tests prove every reason.
+- [x] (S) A page that says how the simulation works, what it leaves out and how the drills are checked.
+- [ ] (M) Every drill gets its own address (`/drill/still-down`), title and preview picture, and its incident can be read before any code has loaded. Old `?drill=` links keep working. Needs the Hosting task above first, because GitHub Pages cannot do this.
+- [ ] (S) A 20-second screen recording of “It recovered, but we did not” for posts, made from the real page.
+
+## After the launch, most useful first
+
+- [ ] (M) Name the cause: when a fix passes, one question about why it works. Progress shows “fixed” and “understood” separately.
+- [ ] (S) Real names: each setting of a drill says what it is called in tools that people use at work, such as `maximumPoolSize` in HikariCP, with a link to the documentation.
+- [ ] (L) Engine: a queue with consumers, with tests: lag, a slow consumer, a message that always fails, and a dead-letter queue. This is what the drill “queue backlog with a slow consumer” needs to be different from load shedding.
+- [ ] (M) Engine: a cache that restarts empty, and keys that are not all equally popular, with tests. This is what the drill “thundering herd after a restart” needs.
+- [ ] (M) Two drills rebuilt from public incident reports, each with a link to the report.
+- [ ] (L) Make your own drill: turn a system from the builder into a drill with a fault, settings and a goal, and share it as a link. For teams that practise together, and for interviewers.
+- [ ] (M) Debugging interview: an unknown incident and a clock. You write down what you think is wrong before each test, and get your notes back at the end.
+
 ## Later (v1)
 
 - [ ] Monitoring: Sentry error tracking and an uptime check. Deferred until real traffic; Ayush decides.
 
 - [x] Drill: hot partition.
-- [ ] Drill: thundering herd after a restart.
-- [ ] Drill: queue backlog with a slow consumer.
+- [ ] Drill: thundering herd after a restart. Blocked until the cache task above is done.
+- [ ] Drill: queue backlog with a slow consumer. Blocked until the queue task above is done.
 - [x] Drill: timeout shorter than the retry chain.
 - [x] Drill: slow third-party dependency.
