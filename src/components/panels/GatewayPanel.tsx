@@ -50,7 +50,7 @@ export function GatewayPanel({ nodeId }: { nodeId: string }) {
         const connected = outgoingTargetIds.includes(rule.targetNodeId)
         return (
           <Entry key={rule.id} broken={!connected} removeLabel="Remove" onRemove={() => removeRule(rule.id)}>
-            <div className="grid grid-cols-[88px_1fr] gap-2">
+            <div className="grid grid-cols-[96px_1fr] gap-2">
               <Select label="Method" value={rule.method} options={METHODS} onChange={method => updateRule(rule.id, { method })} />
               <TextInput label="Path starts with" defaultValue={rule.pathPrefix} placeholder="/api" onCommit={v => updateRule(rule.id, { pathPrefix: v })} />
             </div>

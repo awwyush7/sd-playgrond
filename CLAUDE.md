@@ -28,12 +28,12 @@ Accounts are optional and use Supabase (docs/accounts.md). Everything must keep 
 
 The site looks like the wall of a control room: one calm green surface with plates, lamps and lines on it.
 
-- Color only shows state: green works, amber waits, red fails. Nothing else is colored, not even node types or buttons.
+- Color only shows state: green works, amber is under strain (waiting, or a few failures), red fails. `nodeState` decides, and the words next to a lamp must agree with it. Nothing else is colored, not even node types or buttons.
 - Use the color names from `src/index.css` (`text-ink-2`, `bg-panel`, `border-line`, `fill-fail`). No fixed colors in components, so light and dark mode both keep working. Check every change in both.
 - Draw real data instead of decoration: outage strips, lines that are as thick as their traffic. No gradients, shadows for effect, emoji or illustrations.
 - Headings use `display` (wide Archivo), measurements on a system use `font-mono`. Text is 13px or larger, except the numbers on nodes.
 - State is always written in words as well, never shown by color alone.
-- It has to work at 390px wide. Drills use `PhoneSystem` there instead of the canvas.
+- It has to work at 390px wide, and on a phone held sideways. Below 78rem, drills use `DrillBoard` instead of the canvas.
 
 ## Never
 

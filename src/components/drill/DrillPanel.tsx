@@ -39,7 +39,7 @@ export function DrillPanel({ drill }: { drill: Drill }) {
   }, [attempts.length])
 
   return (
-    <section aria-label="The drill" className="w-full md:w-[420px] flex-1 md:flex-none min-h-0 flex flex-col bg-page text-[16px] leading-[1.5] text-ink-2">
+    <section aria-label="The drill" className="w-full min-w-0 md:w-[380px] lg:w-[420px] flex-1 md:flex-none min-h-0 flex flex-col bg-page text-[16px] leading-[1.5] text-ink-2">
       <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6 space-y-8">
         <header>
           <RouteLink to={{ page: 'home' }} className="inline-block text-[14px] hover:text-ink mb-4">← All drills</RouteLink>
@@ -134,7 +134,7 @@ function LiveSection({ drill, onReplay }: { drill: Drill; onReplay: () => void }
       </div>
       <div className="space-y-6">
         <LiveChart missed={v => v < minSuccessPct} title="Requests that succeed" points={success} goal={minSuccessPct} goalLabel={`${minSuccessPct}% or more`} max={100} format={formatPct} />
-        <LiveChart missed={v => v > maxP99Ms} title="p99 latency of those requests" points={latency} goal={maxP99Ms} goalLabel={`${formatMs(maxP99Ms)} or less`} max={Math.max(maxP99Ms * 2, ...latency.map(p => p.value ?? 0))} format={formatMs} />
+        <LiveChart missed={v => v > maxP99Ms} title="p99 latency of those requests" note="99 of 100 requests are faster than p99." points={latency} goal={maxP99Ms} goalLabel={`${formatMs(maxP99Ms)} or less`} max={Math.max(maxP99Ms * 2, ...latency.map(p => p.value ?? 0))} format={formatMs} />
       </div>
     </section>
   )
@@ -180,7 +180,7 @@ function Result({ drill, attempt }: { drill: Drill; attempt: Attempt }) {
       <h2 className={`display text-[24px] leading-tight ${passed ? 'text-ok-ink' : 'text-fail-ink'}`}>{passed ? '✓ Fixed' : '✕ Not fixed yet'}</h2>
       <p className="text-[14px] mt-1">{describe(drill, attempt.values)}</p>
       <OutageStrip strip={strip} className="w-full h-12 mt-4" />
-      <p className="text-[13px] mt-1.5">The same minute with your settings. Red seconds miss the goal.</p>
+      <p className="text-[13px] mt-1.5">The first minute of one run with your settings. Red seconds miss the goal.</p>
       <dl className="mt-4 grid grid-cols-[1fr_auto_auto] gap-x-5 gap-y-1 text-[15px]">
         {rows.map(row => (
           <div key={row.name} className="contents">

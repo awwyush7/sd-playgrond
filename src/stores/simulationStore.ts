@@ -111,7 +111,9 @@ export const useSimulationStore = create<SimulationStore>()(
         const now = Date.now()
         calls = calls.filter(c => c.at > sim.now - 1000)
         const edgeTraffic = new Map<string, number>()
-        for (const { edgeId } of calls) edgeTraffic.set(edgeId, (edgeTraffic.get(edgeId) ?? 0) + 1)
+        // In the first second there is less than a second to count, so the count is scaled up
+        const seconds = Math.min(1, Math.max(TICK_MS, sim.now - startAtMs) / 1000)
+        for (const { edgeId } of calls) edgeTraffic.set(edgeId, (edgeTraffic.get(edgeId) ?? 0) + 1 / seconds)
         const visible = get().packets.filter(p =>
           now - p.startedAt < (p.kind === 'failure' ? FAILURE_VISIBLE_MS : p.transitMs))
         set({

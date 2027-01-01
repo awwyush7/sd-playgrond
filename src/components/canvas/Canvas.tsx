@@ -54,7 +54,7 @@ export function Canvas({ locked }: { locked: boolean }) {
   const graphKey = nodes.length === 0 ? 'empty' : nodes[0].id
   const frameRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const refit = () => void fitView({ padding: 0.15, maxZoom: 1.3 })
+    const refit = () => void fitView({ padding: 0.07, maxZoom: 1.3 })
     const timer = setTimeout(refit, 50)
     let size: DOMRectReadOnly | null = null
     const observer = new ResizeObserver(([entry]) => {
@@ -129,7 +129,7 @@ export function Canvas({ locked }: { locked: boolean }) {
         onNodeClick={handleNodeClick}
         onPaneClick={handlePaneClick}
         fitView
-        fitViewOptions={{ padding: 0.15, maxZoom: 1.3 }}
+        fitViewOptions={{ padding: 0.07, maxZoom: 1.3 }}
         onNodeDragStart={checkpoint}
         deleteKeyCode={locked ? null : ['Delete', 'Backspace']}
         nodesConnectable={!locked}

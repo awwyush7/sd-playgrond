@@ -29,8 +29,8 @@ export function SystemNode({ id, data, selected }: NodeProps<AppNode>) {
   return (
     <div
       className={cn(
-        'relative w-[208px] rounded-[6px] border-[1.5px] bg-plate text-ink select-none transition-colors duration-200',
-        state === 'failing' ? 'border-fail' : state === 'waiting' ? 'border-warn' : 'border-ink/55',
+        'relative w-[214px] rounded-[6px] border-[1.5px] bg-plate text-ink select-none transition-colors duration-200',
+        state === 'failing' ? 'border-fail' : state === 'strained' ? 'border-warn' : 'border-ink/55',
         selected && 'outline-2 outline-offset-2 outline-ink',
         inspected && 'outline-3 outline-offset-2 outline-ink',
       )}
@@ -57,9 +57,9 @@ export function SystemNode({ id, data, selected }: NodeProps<AppNode>) {
       </div>
 
       {running && metrics && (
-        <div className="px-3 py-2 border-t border-line grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 font-mono text-[11.5px] leading-[1.45] tabular-nums">
-          {describeLoad(metrics).map(({ text, alert }) => (
-            <span key={text} className={cn('whitespace-nowrap', alert === 'failing' && 'text-fail-ink', alert === 'waiting' && 'text-warn-ink')}>{text}</span>
+        <div className="px-3 py-2 border-t border-line grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 font-mono text-[12.5px] leading-[1.4] tabular-nums">
+          {describeLoad(metrics).map(({ text, alert, long }) => (
+            <span key={text} className={cn('whitespace-nowrap', long && 'col-span-2', alert === 'failing' && 'text-fail-ink', alert === 'strained' && 'text-warn-ink')}>{text}</span>
           ))}
         </div>
       )}

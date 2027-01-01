@@ -33,5 +33,5 @@ export function toggleTheme() {
 export function startTheme() {
   show(currentTheme())
   device().addEventListener('change', () => show(currentTheme()))
-  window.addEventListener('storage', e => { if (e.key === THEME_KEY) show(currentTheme()) })
+  window.addEventListener('storage', e => { if (e.key === THEME_KEY || e.key === null) show(currentTheme()) })
 }

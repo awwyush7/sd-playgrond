@@ -17,9 +17,9 @@ export const retryStorm: Drill = {
   graph: {
     nodes: [
       node('client', 'Customers', 0, 120, { nodeType: 'client', routes: [{ id: 'checkout', method: 'POST', path: '/checkout', rps: 100 }] }),
-      node('gateway', 'API Gateway', 290, 120, { nodeType: 'gateway', rules: [{ id: 'checkout', method: 'POST', pathPrefix: '/checkout', targetNodeId: 'checkout' }] }),
-      node('checkout', 'Checkout', 580, 120, { nodeType: 'service', latencyMs: 10, errorRate: 0, workers: 500, timeoutMs: 300, maxRetries: 3, backoffMs: 50, retryBudgetPct: 100 }),
-      node('payments', 'Payments API', 870, 120, { nodeType: 'service', latencyMs: 40, errorRate: 2, workers: 10 }),
+      node('gateway', 'API Gateway', 270, 120, { nodeType: 'gateway', rules: [{ id: 'checkout', method: 'POST', pathPrefix: '/checkout', targetNodeId: 'checkout' }] }),
+      node('checkout', 'Checkout', 550, 120, { nodeType: 'service', latencyMs: 10, errorRate: 0, workers: 500, timeoutMs: 300, maxRetries: 3, backoffMs: 50, retryBudgetPct: 100 }),
+      node('payments', 'Payments API', 820, 120, { nodeType: 'service', latencyMs: 40, errorRate: 2, workers: 10 }),
     ],
     edges: [edge('client', 'gateway'), edge('gateway', 'checkout'), edge('checkout', 'payments')],
   },

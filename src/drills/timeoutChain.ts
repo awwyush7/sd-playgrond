@@ -17,9 +17,9 @@ export const timeoutChain: Drill = {
   graph: {
     nodes: [
       node('client', 'Customers', 0, 120, { nodeType: 'client', routes: [{ id: 'order', method: 'GET', path: '/order', rps: 100 }] }),
-      node('web', 'Web App', 290, 120, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 1000, timeoutMs: 600, maxRetries: 0, backoffMs: 20 }),
-      node('orders', 'Orders API', 580, 120, { nodeType: 'service', latencyMs: 10, errorRate: 0, workers: 1000, timeoutMs: 1000, maxRetries: 2, backoffMs: 20 }),
-      node('stock', 'Stock API', 870, 120, { nodeType: 'service', latencyMs: 30, errorRate: 0, workers: 100 }),
+      node('web', 'Web App', 270, 120, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 1000, timeoutMs: 600, maxRetries: 0, backoffMs: 20 }),
+      node('orders', 'Orders API', 550, 120, { nodeType: 'service', latencyMs: 10, errorRate: 0, workers: 1000, timeoutMs: 1000, maxRetries: 2, backoffMs: 20 }),
+      node('stock', 'Stock API', 820, 120, { nodeType: 'service', latencyMs: 30, errorRate: 0, workers: 100 }),
     ],
     edges: [edge('client', 'web'), edge('web', 'orders'), edge('orders', 'stock')],
   },

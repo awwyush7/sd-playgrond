@@ -4,7 +4,7 @@
 
 /*
  * The look of a control room wall: one calm surface, and color only where the state of a system
- * needs it. Green is working, amber is waiting, red is failing. Nothing else on the site is colored,
+ * needs it. Green is working, amber is under strain, red is failing. Nothing else on the site is colored,
  * so a failure is always the first thing you see.
  *
  * page   the sheet that text sits on        ink, ink-2, ink-3   text, from strong to quiet

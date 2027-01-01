@@ -17,9 +17,9 @@ export const optionalDependency: Drill = {
   graph: {
     nodes: [
       node('client', 'Shoppers', 0, 120, { nodeType: 'client', routes: [{ id: 'product', method: 'GET', path: '/product', rps: 120 }] }),
-      node('gateway', 'API Gateway', 290, 120, { nodeType: 'gateway', rules: [{ id: 'product', method: 'GET', pathPrefix: '/product', targetNodeId: 'product' }] }),
-      node('product', 'Product API', 580, 120, { nodeType: 'service', latencyMs: 15, errorRate: 0, workers: 100, timeoutMs: 2000, maxRetries: 0, breakerPct: 0, breakerCooldownMs: 5000, onDependencyFailure: 'error' }),
-      node('suggestions', 'Suggestions', 870, 120, { nodeType: 'service', latencyMs: 40, errorRate: 0, workers: 5000 }),
+      node('gateway', 'API Gateway', 270, 120, { nodeType: 'gateway', rules: [{ id: 'product', method: 'GET', pathPrefix: '/product', targetNodeId: 'product' }] }),
+      node('product', 'Product API', 550, 120, { nodeType: 'service', latencyMs: 15, errorRate: 0, workers: 100, timeoutMs: 2000, maxRetries: 0, breakerPct: 0, breakerCooldownMs: 5000, onDependencyFailure: 'error' }),
+      node('suggestions', 'Suggestions', 820, 120, { nodeType: 'service', latencyMs: 40, errorRate: 0, workers: 5000 }),
     ],
     edges: [edge('client', 'gateway'), edge('gateway', 'product'), edge('product', 'suggestions')],
   },

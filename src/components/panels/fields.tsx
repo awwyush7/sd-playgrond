@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from 'react'
 
-const control = 'w-full min-w-0 rounded-[5px] border border-line-strong bg-page px-2.5 h-8 text-[14px] text-ink placeholder:text-ink-3'
+const control = 'w-full min-w-0 rounded-[5px] border border-line-strong bg-page h-8 text-[14px] text-ink placeholder:text-ink-3'
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -69,7 +69,7 @@ export function NumberInput({ defaultValue, min = -Infinity, max = Infinity, dec
         if (v !== defaultValue) onCommit(v)
       }}
       onKeyDown={e => { if (e.key === 'Enter') ref.current?.blur() }}
-      className={`${control} tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
+      className={`${control} px-2.5 tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
     />
   )
 }
@@ -91,7 +91,7 @@ export function TextInput({ defaultValue, label, placeholder, onCommit }: {
       placeholder={placeholder}
       onBlur={() => { if (ref.current && ref.current.value !== defaultValue) onCommit(ref.current.value) }}
       onKeyDown={e => { if (e.key === 'Enter') ref.current?.blur() }}
-      className={control}
+      className={`${control} px-2.5`}
     />
   )
 }

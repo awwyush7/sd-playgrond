@@ -46,7 +46,8 @@
 .react-flow__controls-button:hover { background: var(--page); color: var(--ink); }
 .react-flow__controls-button svg { fill: currentColor; }
 
-.react-flow__selection {
+.react-flow__selection,
+.react-flow__nodesselection-rect {
   background: var(--hover);
   border: 1px solid var(--line-strong);
 }

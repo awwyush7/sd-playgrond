@@ -12,6 +12,7 @@
         try { chosen = localStorage.getItem('sd-playground-theme') } catch (e) { /* storage is blocked */ }
         var dark = chosen ? chosen === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
         document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        if (dark) document.querySelector('meta[name="theme-color"]').content = '#12211c'
       })()
     </script>
     <title>SD Playground: fix a failing system</title>

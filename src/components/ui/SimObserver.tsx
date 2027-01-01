@@ -39,7 +39,7 @@ export function SimObserver() {
   if (!observation) return null
 
   return (
-    <p className={`absolute bottom-4 left-4 max-w-[340px] max-md:right-4 rounded-[6px] border-[1.5px] bg-plate px-3.5 py-2.5 text-[14px] leading-snug text-ink z-10 ${observation.kind === 'warn' ? 'border-warn' : 'border-line-strong'}`}>
+    <p className={`absolute bottom-4 left-4 max-w-[340px] max-md:right-[68px] rounded-[6px] border-[1.5px] bg-plate px-3.5 py-2.5 text-[14px] leading-snug text-ink z-10 ${observation.kind === 'warn' ? 'border-warn' : 'border-line-strong'}`}>
       {observation.text}
     </p>
   )

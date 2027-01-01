@@ -39,7 +39,7 @@ export function ClientPanel({ nodeId }: { nodeId: string }) {
     <FieldSet label="Requests it sends">
       {cfg.routes.map(route => (
         <Entry key={route.id} removeLabel="Remove" onRemove={cfg.routes.length > 1 ? () => removeRoute(route.id) : undefined}>
-          <div className="grid grid-cols-[88px_1fr] gap-2">
+          <div className="grid grid-cols-[96px_1fr] gap-2">
             <Select label="Method" value={route.method} options={METHODS} onChange={method => updateRoute(route.id, { method })} />
             <TextInput label="Path" defaultValue={route.path} placeholder="/api/" onCommit={v => updateRoute(route.id, { path: v || '/api/' })} />
           </div>

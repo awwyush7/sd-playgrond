@@ -17,8 +17,8 @@ export const loadShedding: Drill = {
   graph: {
     nodes: [
       node('client', 'Fans', 0, 120, { nodeType: 'client', routes: [{ id: 'buy', method: 'POST', path: '/tickets', rps: 130 }] }),
-      node('web', 'Web App', 290, 120, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 3000, timeoutMs: 5000, maxRetries: 0, backoffMs: 200 }),
-      node('tickets', 'Ticket API', 580, 120, { nodeType: 'service', latencyMs: 200, errorRate: 0, workers: 20, queueLimit: 1000 }),
+      node('web', 'Web App', 270, 120, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 3000, timeoutMs: 5000, maxRetries: 0, backoffMs: 200 }),
+      node('tickets', 'Ticket API', 550, 120, { nodeType: 'service', latencyMs: 200, errorRate: 0, workers: 20, queueLimit: 1000 }),
     ],
     edges: [edge('client', 'web'), edge('web', 'tickets')],
   },

@@ -32,9 +32,8 @@ export function boardOf(nodes: AppNode[], edges: AppEdge[], metrics: Map<string,
   }
 }
 
-// The one fact that says most about the node right now
+// The fact that explains the color of the lamp
 function noteOf(m: NodeMetrics | undefined): string {
-  if (!m || (m.throughput === 0 && m.queueDepth === 0)) return ''
-  if (m.queueDepth > 0) return `${m.queueDepth} waiting`
-  return `${Math.round(m.errorRate)}% fail`
+  if (!m || nodeState(m) === 'idle') return ''
+  return nodeState(m) !== 'failing' && m.queueDepth > 0 ? `${m.queueDepth} waiting` : `${Math.round(m.errorRate)}% fail`
 }

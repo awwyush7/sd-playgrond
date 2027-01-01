@@ -21,9 +21,9 @@ export const hotKey: Drill = {
   graph: {
     nodes: [
       node('client', 'Readers', 0, 255, { nodeType: 'client', routes: [{ id: 'post', method: 'GET', path: '/posts', rps: 300, keys: 1000, hotKeyPct: 60 }] }),
-      node('api', 'Posts API', 280, 255, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 2000, timeoutMs: 3000, maxRetries: 0, backoffMs: 50 }),
-      node('router', 'Shard Router', 550, 255, { nodeType: 'load-balancer', algorithm: 'key-hash', copiesPerKey: 1 }),
-      ...SHARDS.map((id, i) => node(id, `Shard ${i + 1}`, 860, i * 170, shard)),
+      node('api', 'Posts API', 260, 255, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 2000, timeoutMs: 3000, maxRetries: 0, backoffMs: 50 }),
+      node('router', 'Shard Router', 520, 255, { nodeType: 'load-balancer', algorithm: 'key-hash', copiesPerKey: 1 }),
+      ...SHARDS.map((id, i) => node(id, `Shard ${i + 1}`, 810, i * 170, shard)),
     ],
     edges: [edge('client', 'api'), edge('api', 'router'), ...SHARDS.map(id => edge('router', id))],
   },

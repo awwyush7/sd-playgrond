@@ -17,9 +17,9 @@ export const cacheStampede: Drill = {
   graph: {
     nodes: [
       node('client', 'Visitors', 0, 120, { nodeType: 'client', routes: [{ id: 'home', method: 'GET', path: '/home', rps: 500 }] }),
-      node('web', 'Home API', 290, 120, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 2000, timeoutMs: 1500, maxRetries: 0 }),
-      node('cache', 'Page Cache', 580, 120, { nodeType: 'cache', hitRate: 0, hitLatencyMs: 2, missLatencyMs: 2, ttlMs: 10_000, coalesce: 'off' }),
-      node('db', 'Products DB', 870, 120, { nodeType: 'database', queryLatencyMs: 300, connectionPoolSize: 20, maxThroughput: 20 }),
+      node('web', 'Home API', 270, 120, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 2000, timeoutMs: 1500, maxRetries: 0 }),
+      node('cache', 'Page Cache', 550, 120, { nodeType: 'cache', hitRate: 0, hitLatencyMs: 2, missLatencyMs: 2, ttlMs: 10_000, coalesce: 'off' }),
+      node('db', 'Products DB', 820, 120, { nodeType: 'database', queryLatencyMs: 300, connectionPoolSize: 20, maxThroughput: 20 }),
     ],
     edges: [edge('client', 'web'), edge('web', 'cache'), edge('cache', 'db')],
   },

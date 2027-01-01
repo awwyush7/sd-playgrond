@@ -16,12 +16,12 @@ export function SiteHeader({ wide = false, className }: { wide?: boolean; classN
   const page = useRouteStore(s => s.route.page)
   return (
     <header className={cn('bg-panel flex-shrink-0', className)}>
-      <div className={cn('flex items-center h-14 sm:h-[60px] px-5', !wide && 'max-w-[1200px] mx-auto')}>
-        <RouteLink to={{ page: 'home' }} className="flex items-center gap-2.5 mr-5 sm:mr-9 text-[16px] font-semibold whitespace-nowrap" aria-label="SD Playground">
+      <div className={cn('flex items-center h-14 sm:h-[60px] px-4 min-[360px]:px-5', !wide && 'max-w-[1200px] mx-auto')}>
+        <RouteLink to={{ page: 'home' }} className="flex items-center gap-2.5 mr-3.5 min-[360px]:mr-5 sm:mr-9 text-[16px] font-semibold whitespace-nowrap" aria-label="SD Playground">
           <Mark />
           <span className="max-sm:hidden">SD Playground</span>
         </RouteLink>
-        <nav className="flex items-center gap-4 sm:gap-7 text-[15px] sm:text-[16px]">
+        <nav className="flex items-center gap-3 min-[360px]:gap-4 sm:gap-7 text-[15px] sm:text-[16px]">
           {LINKS.map(link => {
             const current = link.pages.includes(page)
             return (
@@ -34,7 +34,7 @@ export function SiteHeader({ wide = false, className }: { wide?: boolean; classN
             )
           })}
         </nav>
-        <div className="ml-auto flex items-center gap-2 sm:gap-3"><AccountButton /><ThemeButton /></div>
+        <div className="ml-auto flex items-center gap-1 sm:gap-3"><AccountButton /><ThemeButton /></div>
       </div>
     </header>
   )

@@ -1,5 +1,6 @@
 import type { LBAlgorithm, NodeConfig, NodeMetrics } from '../../types'
 import { SERVICE_DEFAULTS } from '../../simulation/engine'
+import { nodeState } from '../../simulation/nodeState'
 import { formatMs } from '../../utils/format'
 
 const ALGORITHMS: Record<LBAlgorithm, string> = {
@@ -29,15 +30,19 @@ export function describeSettings(config: NodeConfig): string[] {
   }
 }
 
+export interface Fact { text: string; alert?: 'strained' | 'failing'; long?: boolean }
+
 // What a running node is doing. Plain words, so that nobody needs a key to read the canvas.
-export function describeLoad(m: NodeMetrics): Array<{ text: string; alert?: 'waiting' | 'failing' }> {
+// The colors follow the same rule as the lamp of the node, so the two never disagree.
+export function describeLoad(m: NodeMetrics): Fact[] {
+  const failing = nodeState(m) === 'failing'
   return [
     { text: `${m.throughput}/s` },
     { text: `p99 ${formatMs(m.p99Latency)}` },
     ...(m.capacity > 0 ? [{ text: m.busy >= m.capacity ? `all ${m.capacity} busy` : `${m.busy} busy` }] : []),
     ...(m.hitRate !== undefined ? [{ text: `${Math.floor(m.hitRate)}% hits` }] : []),
-    ...(m.errorRate >= 0.5 ? [{ text: `${Math.round(m.errorRate)}% fail`, alert: 'failing' as const }] : []),
-    ...(m.queueDepth > 0 ? [{ text: `${m.queueDepth} waiting`, alert: 'waiting' as const }] : []),
-    ...(m.breaker && m.breaker !== 'closed' ? [{ text: m.breaker === 'open' ? 'breaker open' : 'breaker trying', alert: 'waiting' as const }] : []),
+    ...(m.errorRate >= 1 ? [{ text: `${Math.round(m.errorRate)}% fail`, alert: failing ? 'failing' as const : 'strained' as const }] : []),
+    ...(m.queueDepth > 0 ? [{ text: `${m.queueDepth} waiting`, alert: 'strained' as const }] : []),
+    ...(m.breaker && m.breaker !== 'closed' ? [{ text: m.breaker === 'open' ? 'breaker open' : 'breaker trying', alert: 'strained' as const, long: true }] : []),
   ]
 }

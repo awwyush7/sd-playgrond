@@ -24,7 +24,7 @@ interface Props {
  * thick as the traffic in them. It stays readable on a phone, where the canvas would be too small.
  */
 export function StationBoard({ board, sent, moving, selected, onSelect }: Props) {
-  const wide = useMediaQuery('(min-width: 640px)')
+  const wide = useMediaQuery('(min-width: 40rem)')
   const { columns, rows, stations, links } = board
   const size = rows > 1 ? SIZES.stacked : wide ? SIZES.wide : SIZES.narrow
   const rowHeight = size.name + size.lamp + size.text + (rows > 1 ? GAP : 0)
@@ -40,12 +40,12 @@ export function StationBoard({ board, sent, moving, selected, onSelect }: Props)
         {links.map(link => {
           const from = centerOf(link.from), to = centerOf(link.to)
           const ends = { x1: from.x, y1: from.y, x2: to.x, y2: to.y }
-          const width = Math.min(size.lamp - 8, Math.max(2.5, (normal * link.perSecond) / sent))
+          const width = Math.min(size.lamp - 8, Math.max(3, (normal * link.perSecond) / sent))
           return (
             <g key={link.id}>
               <line {...ends} strokeWidth={width} className={cn('transition-[stroke-width,stroke] duration-200', link.failing ? 'stroke-fail' : 'stroke-ink')} />
               {moving && link.perSecond > 0 && (
-                <line {...ends} strokeWidth="2.5" strokeLinecap="round" strokeDasharray="1 23" className="stroke-panel animate-[flow_0.6s_linear_infinite] motion-reduce:hidden" />
+                <line {...ends} strokeWidth={Math.min(2.5, width * 0.4)} strokeLinecap="round" strokeDasharray="1 23" className="stroke-panel animate-[flow_0.6s_linear_infinite] motion-reduce:hidden" />
               )}
             </g>
           )
@@ -58,8 +58,8 @@ export function StationBoard({ board, sent, moving, selected, onSelect }: Props)
               <span className={cn('flex items-end justify-center font-semibold leading-tight', rows > 1 ? 'text-[13px] pb-0.5' : wide ? 'text-[17px] pb-3' : 'text-[13px] pb-1.5')} style={{ height: size.name }}><span className="bg-panel rounded-[3px] px-1">{s.name}</span></span>
               <span className="grid place-items-center" style={{ height: size.lamp }}><Lamp state={s.state} size={size.lamp} /></span>
               {rows > 1 ? (
-                <span className={cn('inline-block bg-panel rounded-[3px] px-1 font-mono text-[12px] leading-[18px] tabular-nums whitespace-nowrap', s.state === 'waiting' && 'text-warn-ink', s.state === 'failing' && 'text-fail-ink')}>
-                  {s.state === 'waiting' || s.state === 'failing' ? s.note : s.rate}
+                <span className={cn('inline-block bg-panel rounded-[3px] font-mono text-[11px] sm:text-[12px] leading-[18px] tabular-nums whitespace-nowrap', s.state === 'strained' && 'text-warn-ink', s.state === 'failing' && 'text-fail-ink')}>
+                  {s.state === 'strained' || s.state === 'failing' ? s.note : s.rate}
                 </span>
               ) : (
                 <>

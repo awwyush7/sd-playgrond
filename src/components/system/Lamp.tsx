@@ -1,7 +1,7 @@
 import { STATE_NAMES, type NodeState } from '../../simulation/nodeState'
 import { cn } from '../../utils/cn'
 
-const FILL: Record<NodeState, string> = { idle: 'bg-line-strong', ok: 'bg-ok', waiting: 'bg-warn', failing: 'bg-fail' }
+const FILL: Record<NodeState, string> = { idle: 'bg-line-strong', ok: 'bg-ok', strained: 'bg-warn', failing: 'bg-fail' }
 
 export function Lamp({ state, size = 16 }: { state: NodeState; size?: number }) {
   return (

@@ -21,11 +21,11 @@ export const slowReplica: Drill = {
   graph: {
     nodes: [
       node('client', 'Users', 0, 160, { nodeType: 'client', routes: [{ id: 'search', method: 'GET', path: '/search', rps: 100 }] }),
-      node('web', 'Web App', 280, 160, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 1000, timeoutMs: 3000, maxRetries: 0, backoffMs: 20 }),
-      node('lb', 'Load Balancer', 550, 160, { nodeType: 'load-balancer', algorithm: 'round-robin' }),
-      node('search-a', 'Search A', 860, 0, replica),
-      node('search-b', 'Search B', 860, 160, replica),
-      node('search-c', 'Search C', 860, 320, replica),
+      node('web', 'Web App', 260, 160, { nodeType: 'service', latencyMs: 5, errorRate: 0, workers: 1000, timeoutMs: 3000, maxRetries: 0, backoffMs: 20 }),
+      node('lb', 'Load Balancer', 520, 160, { nodeType: 'load-balancer', algorithm: 'round-robin' }),
+      node('search-a', 'Search A', 810, 0, replica),
+      node('search-b', 'Search B', 810, 160, replica),
+      node('search-c', 'Search C', 810, 320, replica),
     ],
     edges: [edge('client', 'web'), edge('web', 'lb'), ...REPLICAS.map(id => edge('lb', id))],
   },

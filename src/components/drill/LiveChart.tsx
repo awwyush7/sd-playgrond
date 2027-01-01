@@ -8,6 +8,7 @@ interface Props {
   points: ChartPoint[]
   goal: number
   goalLabel: string
+  note?: string
   missed: (value: number) => boolean
   max: number
   format: (value: number) => string
@@ -15,7 +16,7 @@ interface Props {
 
 const SECONDS = 60
 
-export function LiveChart({ title, points, goal, goalLabel, missed, max, format }: Props) {
+export function LiveChart({ title, points, goal, goalLabel, note, missed, max, format }: Props) {
   const [hovered, setHovered] = useState<number | null>(null)
   const index = hovered !== null && hovered < points.length ? hovered : points.length - 1
   const shown = points[index]
@@ -23,7 +24,7 @@ export function LiveChart({ title, points, goal, goalLabel, missed, max, format 
   const height = (value: number) => `${Math.max(2, (100 * Math.min(value, max)) / max)}%`
 
   return (
-    <figure className="m-0">
+    <figure>
       <figcaption className="flex items-baseline justify-between text-[14px] mb-1.5">
         <span className="text-ink-2">{title}</span>
         <span className="font-semibold tabular-nums">
@@ -49,7 +50,7 @@ export function LiveChart({ title, points, goal, goalLabel, missed, max, format 
         })}
         <span className="absolute inset-x-0 border-t-2 border-dashed border-ink pointer-events-none" style={{ bottom: height(goal) }} />
       </div>
-      <p className="text-[13px] text-ink-2 mt-1.5">Goal: {goalLabel}</p>
+      <p className="text-[13px] text-ink-2 mt-1.5">Goal: {goalLabel}{note && `. ${note}`}</p>
     </figure>
   )
 }

@@ -48,7 +48,7 @@ export function HomePage() {
               {solved === 0 ? `${DRILLS.length} drills` : `${solved} of ${DRILLS.length} drills solved`}
             </h2>
             <p className="text-[16px] leading-[1.5] text-ink-2">
-              Every strip is one minute of a real replay. Taller bars are longer waits, and red seconds miss the goal. Solve the drill to turn its strip green.
+              Every strip is one minute of a real replay. Taller bars are longer waits, and red seconds miss the goal. Solve a drill, and its strip shows that minute with the fix.
             </p>
           </div>
           <ul>{DRILLS.map(drill => <DrillRow key={drill.id} drill={drill} />)}</ul>

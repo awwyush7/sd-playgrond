@@ -17,9 +17,9 @@ export const connectionPool: Drill = {
   graph: {
     nodes: [
       node('client', 'Customers', 0, 120, { nodeType: 'client', routes: [{ id: 'orders', method: 'GET', path: '/orders', rps: 80 }] }),
-      node('gateway', 'API Gateway', 290, 120, { nodeType: 'gateway', rules: [{ id: 'orders', method: 'GET', pathPrefix: '/orders', targetNodeId: 'orders' }] }),
-      node('orders', 'Orders API', 580, 120, { nodeType: 'service', latencyMs: 10, errorRate: 0, workers: 100, timeoutMs: 5000, maxRetries: 0 }),
-      node('db', 'Orders DB', 870, 120, { nodeType: 'database', queryLatencyMs: 40, connectionPoolSize: 3, maxThroughput: 500 }),
+      node('gateway', 'API Gateway', 270, 120, { nodeType: 'gateway', rules: [{ id: 'orders', method: 'GET', pathPrefix: '/orders', targetNodeId: 'orders' }] }),
+      node('orders', 'Orders API', 550, 120, { nodeType: 'service', latencyMs: 10, errorRate: 0, workers: 100, timeoutMs: 5000, maxRetries: 0 }),
+      node('db', 'Orders DB', 820, 120, { nodeType: 'database', queryLatencyMs: 40, connectionPoolSize: 3, maxThroughput: 500 }),
     ],
     edges: [edge('client', 'gateway'), edge('gateway', 'orders'), edge('orders', 'db')],
   },
