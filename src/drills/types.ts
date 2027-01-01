@@ -31,6 +31,7 @@ export type Knob = NumberKnob | ChoiceKnob
 export interface Drill {
   id: string
   title: string
+  concept: string       // what the drill teaches; only shown once it is solved, because it gives the cause away
   level: 'Warm-up' | 'Medium' | 'Hard'
   minutes: number
   summary: string       // one line on the home page; must not give the cause away

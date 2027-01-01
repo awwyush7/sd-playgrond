@@ -8,6 +8,7 @@ const REPLICAS = ['search-a', 'search-b', 'search-c']
 export const slowReplica: Drill = {
   id: 'one-in-three',
   title: 'One request in three',
+  concept: 'Gray failure',
   level: 'Medium',
   minutes: 5,
   summary: 'Search is broken for some people and perfect for others.',

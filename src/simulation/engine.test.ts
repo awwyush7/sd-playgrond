@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { createSimulation, percentile, type RequestResult } from './engine'
 import { node, edge } from '../drills/graph'
-import type { ServiceConfig } from '../types'
+import type { CacheConfig, ServiceConfig } from '../types'
 
 const graph = (rps: number, pool: number, service: Partial<ServiceConfig> = {}, maxThroughput = 10_000) => ({
   nodes: [
@@ -88,6 +88,162 @@ describe('engine', () => {
     sim.advanceTo(40_000)
     expect(sim.metrics().get('db')!.queueDepth).toBe(0)
   })
+})
+
+describe('queue limit', () => {
+  const overloaded = (queueLimit?: number) => ({
+    nodes: [
+      node('client', 'Client', 0, 0, { nodeType: 'client', routes: [{ id: 'r', method: 'GET', path: '/', rps: 130 }] }),
+      node('api', 'API', 0, 0, { nodeType: 'service', latencyMs: 200, errorRate: 0, workers: 20, queueLimit }),
+    ],
+    edges: [edge('client', 'api')],
+  })
+
+  test('requests beyond the limit are refused at once', () => {
+    const { sim, results } = run(overloaded(10), 60_000)
+    expect(sim.metrics().get('api')!.queueDepth).toBeLessThanOrEqual(10)
+    expect(results.filter(r => !r.ok).every(r => r.latency === 0)).toBe(true)
+  })
+
+  test('a short line serves more people than a long one under overload', () => {
+    const served = (limit?: number) => run(overloaded(limit), 90_000).results.filter(r => r.ok && r.startedAt > 45_000).length
+    expect(served(20)).toBeGreaterThan(3 * served())
+  })
+})
+
+describe('circuit breaker', () => {
+  const broken = (service: Partial<ServiceConfig>, untilMs = Infinity) => ({
+    nodes: [
+      node('client', 'Client', 0, 0, { nodeType: 'client', routes: [{ id: 'r', method: 'GET', path: '/', rps: 50 }] }),
+      node('api', 'API', 0, 0, { nodeType: 'service', latencyMs: 1, errorRate: 0, timeoutMs: 500, ...service }),
+      node('dep', 'Dependency', 0, 0, { nodeType: 'service', latencyMs: 10, errorRate: 0 }),
+    ],
+    edges: [edge('client', 'api'), edge('api', 'dep')],
+    disturbances: [{ nodeId: 'dep', fromMs: 0, untilMs, latencyFactor: 1000 }],
+  })
+  const hops = (g: ReturnType<typeof broken>, ms: number) => {
+    let sent = 0
+    const sim = createSimulation({ ...g, seed: 1, onHop: h => { if (h.targetNodeId === 'dep') sent++ } })
+    sim.advanceTo(ms)
+    return { sim, sent }
+  }
+
+  test('stops calling a dependency that keeps failing', () => {
+    const off = hops(broken({}), 20_000)
+    const on = hops(broken({ breakerPct: 50 }), 20_000)
+    expect(off.sent).toBeGreaterThan(900)
+    expect(on.sent).toBeLessThan(100)
+    expect(on.sim.metrics().get('api')!.breaker).toBe('open')
+    expect(off.sim.metrics().get('api')!.breaker).toBeUndefined()
+  })
+
+  test('sends one trial call after each cooldown while the dependency is still broken', () => {
+    const g = broken({ breakerPct: 50, breakerCooldownMs: 2000 })
+    expect(hops(g, 20_000).sent - hops(g, 10_000).sent).toBeLessThanOrEqual(5)
+    expect(hops(g, 20_000).sent - hops(g, 10_000).sent).toBeGreaterThanOrEqual(3)
+  })
+
+  test('closes again once the dependency recovers', () => {
+    const { sim } = hops(broken({ breakerPct: 50, breakerCooldownMs: 1000 }, 10_000), 20_000)
+    expect(sim.metrics().get('api')!.breaker).toBe('closed')
+    expect(sim.metrics().get('dep')!.throughput).toBeGreaterThan(30)
+  })
+
+  test('a fallback answers without the dependency, an error does not', () => {
+    const late = (service: Partial<ServiceConfig>) => {
+      const results: RequestResult[] = []
+      createSimulation({ ...broken({ breakerPct: 50, ...service }), seed: 1, onResult: r => results.push(r) }).advanceTo(20_000)
+      return results.filter(r => r.startedAt > 5000)
+    }
+    expect(late({ onDependencyFailure: 'fallback' }).every(r => r.ok)).toBe(true)
+    expect(late({}).every(r => !r.ok)).toBe(true)
+  })
+})
+
+describe('cache with a TTL', () => {
+  const cached = (cache: Partial<CacheConfig>, keys = 1) => ({
+    nodes: [
+      node('client', 'Client', 0, 0, { nodeType: 'client', routes: [{ id: 'r', method: 'GET', path: '/', rps: 200, keys }] }),
+      node('cache', 'Cache', 0, 0, { nodeType: 'cache', hitRate: 0, hitLatencyMs: 1, missLatencyMs: 1, ttlMs: 5000, ...cache }),
+      node('db', 'DB', 0, 0, { nodeType: 'database', queryLatencyMs: 200, connectionPoolSize: 500, maxThroughput: 100_000 }),
+    ],
+    edges: [edge('client', 'cache'), edge('cache', 'db')],
+  })
+  const queries = (g: ReturnType<typeof cached>, ms: number) => {
+    let sent = 0
+    const results: RequestResult[] = []
+    createSimulation({ ...g, seed: 2, onHop: h => { if (h.targetNodeId === 'db') sent++ }, onResult: r => results.push(r) }).advanceTo(ms)
+    return { sent, results }
+  }
+
+  test('every request during a miss reaches the database', () => {
+    const { sent } = queries(cached({}), 20_000)
+    expect(sent).toBeGreaterThan(50)   // about 4 expiries, each with dozens of requests at once
+    expect(sent).toBeLessThan(400)     // and none while the entry is fresh
+  })
+
+  test('merging sends one query per expiry, and everyone still gets an answer', () => {
+    const { sent, results } = queries(cached({ coalesce: 'on' }), 20_000)
+    expect(sent).toBeLessThanOrEqual(4)
+    expect(results.every(r => r.ok)).toBe(true)
+    expect(results.length).toBeGreaterThan(3500)
+  })
+
+  test('each key expires on its own', () => {
+    expect(queries(cached({ coalesce: 'on', ttlMs: 60_000 }, 50), 20_000).sent).toBe(50)
+  })
+
+  test('a lost answer does not block a merged key forever', () => {
+    const g = { ...cached({ coalesce: 'on' }), disturbances: [{ nodeId: 'db', fromMs: 0, untilMs: 1000, latencyFactor: 1, lostPct: 100 }] }
+    const { results } = queries(g, 30_000)
+    expect(results.filter(r => r.startedAt > 15_000).every(r => r.ok)).toBe(true)
+  })
+})
+
+describe('key-hash routing', () => {
+  const sharded = (hotKeyPct: number, copiesPerKey?: number) => ({
+    nodes: [
+      node('client', 'Client', 0, 0, { nodeType: 'client', routes: [{ id: 'r', method: 'GET', path: '/', rps: 200, keys: 1000, hotKeyPct }] }),
+      node('lb', 'Router', 0, 0, { nodeType: 'load-balancer', algorithm: 'key-hash', copiesPerKey }),
+      ...['a', 'b', 'c', 'd'].map(id => node(id, id, 0, 0, { nodeType: 'service', latencyMs: 1, errorRate: 0 })),
+    ],
+    edges: [edge('client', 'lb'), ...['a', 'b', 'c', 'd'].map(id => edge('lb', id))],
+  })
+  const share = (g: ReturnType<typeof sharded>) => {
+    const counts: Record<string, number> = { a: 0, b: 0, c: 0, d: 0 }
+    createSimulation({ ...g, seed: 1, onHop: h => { if (h.targetNodeId in counts) counts[h.targetNodeId]++ } }).advanceTo(30_000)
+    const total = Object.values(counts).reduce((a, b) => a + b)
+    return Object.values(counts).map(c => c / total)
+  }
+
+  test('many equal keys spread evenly', () => {
+    for (const part of share(sharded(0))) expect(part).toBeCloseTo(0.25, 1)
+  })
+
+  test('a hot key lands on one target', () => {
+    const [a, b] = share(sharded(60))
+    expect(a).toBeCloseTo(0.7, 1)
+    expect(b).toBeCloseTo(0.1, 1)
+  })
+
+  test('copies share the hot key between targets', () => {
+    for (const part of share(sharded(60, 4))) expect(part).toBeCloseTo(0.25, 1)
+  })
+
+  test('copies get equal shares when their number does not divide the number of targets', () => {
+    const [a, b, c, d] = share(sharded(100, 3))
+    for (const part of [a, b, c]) expect(part).toBeCloseTo(1 / 3, 2)
+    expect(d).toBe(0)
+  })
+})
+
+test('a lost call is only noticed when the caller times out', () => {
+  const g = { ...graph(50, 50, { timeoutMs: 300 }), disturbances: [{ nodeId: 'db', fromMs: 0, untilMs: Infinity, latencyFactor: 1, lostPct: 10 }] }
+  const results: RequestResult[] = []
+  createSimulation({ ...g, seed: 1, onResult: r => results.push(r) }).advanceTo(60_000)
+  const failed = results.filter(r => !r.ok)
+  expect(failed.length / results.length).toBeCloseTo(0.1, 1)
+  expect(failed.every(r => r.latency >= 300)).toBe(true)
 })
 
 test('percentile uses the nearest rank', () => {

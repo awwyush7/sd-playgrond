@@ -4,6 +4,7 @@ import { node, edge } from './graph'
 export const retryStorm: Drill = {
   id: 'still-down',
   title: 'It recovered, but we did not',
+  concept: 'Retry storms',
   level: 'Hard',
   minutes: 8,
   summary: 'The slow dependency is healthy again. Checkout is still down.',

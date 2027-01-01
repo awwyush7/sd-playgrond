@@ -4,6 +4,7 @@ import { node, edge } from './graph'
 export const connectionPool: Drill = {
   id: 'slow-orders',
   title: 'The query is fast, the page is slow',
+  concept: 'Connection pools',
   level: 'Warm-up',
   minutes: 3,
   summary: 'Every query takes 40ms, but customers wait for seconds.',
