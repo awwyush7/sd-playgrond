@@ -6,6 +6,7 @@ import { evaluateInBackground } from '../drills/evaluateInBackground'
 import { useGraphStore } from './graphStore'
 import { useSimulationStore } from './simulationStore'
 import { useProgressStore } from './progressStore'
+import { trackDrillSolve, trackDrillStart } from '../app/analytics'
 
 export interface Attempt { values: KnobValues; verdict: Verdict }
 
@@ -57,6 +58,7 @@ export const useDrillStore = create<DrillState & DrillActions>()((set, get) => (
     graph.setGraph(applyKnobs(drill, values), drill.graph.edges)
     useSimulationStore.getState().startSimulation({ disturbances: drill.disturbances, startAtMs: drill.liveFromMs })
     set({ drill, values, attempts: [], hintsShown: 0, answerShown: false, testing: false, previousGraph })
+    trackDrillStart(drill.id)
   },
 
   close: () => {
@@ -94,7 +96,13 @@ export const useDrillStore = create<DrillState & DrillActions>()((set, get) => (
     const verdict = await evaluateInBackground(drill, values)
     if (get().drill !== drill) return  // the user left while the replays were running
     set(s => ({ testing: false, attempts: [...s.attempts, { values, verdict }] }))
+    const solvedBefore = useProgressStore.getState().progress[drill.id]?.solved ?? false
     useProgressStore.getState().recordTest(drill.id, verdict.passed)
+    if (verdict.passed) {
+      // The first solve counts every test up to it, on any visit. A repeat counts this visit only.
+      const tries = solvedBefore ? get().attempts.length : (useProgressStore.getState().progress[drill.id]?.tries ?? 1)
+      trackDrillSolve(drill.id, tries, !solvedBefore)
+    }
     // Start the live system over, or it would show the backlog from before the fix for a while
     if (verdict.passed) get().replay()
   },
