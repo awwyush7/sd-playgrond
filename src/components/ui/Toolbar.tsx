@@ -7,6 +7,7 @@ import type { NodeType } from '../../types'
 import { cn } from '../../utils/cn'
 import { loadTemplate } from '../../utils/templates'
 import { PALETTE_ITEMS } from './paletteItems'
+import { stepHistory } from './stepHistory'
 
 const SPEEDS = [0.5, 1, 3]
 
@@ -19,7 +20,7 @@ export function Toolbar({ onAdd }: { onAdd: (type: NodeType) => void }) {
   const empty = useGraphStore(s => s.nodes.length === 0)
   const canUndo = useGraphStore(s => s.past.length > 0)
   const canRedo = useGraphStore(s => s.future.length > 0)
-  const { undo, redo, resetGraph } = useGraphStore.getState()
+  const { resetGraph } = useGraphStore.getState()
 
   const running = status === 'running'
   const inspecting = status === 'inspecting'
@@ -61,8 +62,8 @@ export function Toolbar({ onAdd }: { onAdd: (type: NodeType) => void }) {
         <Menu label="Saved">{close => <SavedMenu close={close} replaceCanvas={replaceCanvas} />}</Menu>
         <ShareButton disabled={empty} />
         <Divider />
-        <Tool onClick={() => replaceCanvas(undo)} disabled={!canUndo}>Undo</Tool>
-        <Tool onClick={() => replaceCanvas(redo)} disabled={!canRedo}>Redo</Tool>
+        <Tool onClick={() => stepHistory('undo')} disabled={!canUndo}>Undo</Tool>
+        <Tool onClick={() => stepHistory('redo')} disabled={!canRedo}>Redo</Tool>
         <Tool onClick={() => replaceCanvas(resetGraph)} disabled={empty}>Clear</Tool>
       </div>
     </div>
@@ -169,7 +170,11 @@ function Menu({ label, children }: { label: string; children: (close: () => void
   useEffect(() => {
     if (!open) return
     const outside = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
-    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      ref.current?.querySelector('button')?.focus()
+    }
     document.addEventListener('pointerdown', outside)
     document.addEventListener('keydown', escape)
     return () => {

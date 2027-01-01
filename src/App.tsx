@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
+import { lazyPage } from './app/lazyPage'
 import { titleOf } from './app/route'
 import { findDrill } from './drills'
 import { HomePage } from './pages/HomePage'
@@ -7,8 +8,8 @@ import { ProgressPage } from './pages/ProgressPage'
 import { useRouteStore } from './stores/routeStore'
 
 // The canvas library is most of the code, and these two pages are the only ones that need it
-const DrillPage = lazy(() => import('./pages/DrillPage'))
-const BuildPage = lazy(() => import('./pages/BuildPage'))
+const DrillPage = lazyPage(() => import('./pages/DrillPage'))
+const BuildPage = lazyPage(() => import('./pages/BuildPage'))
 
 function App() {
   const route = useRouteStore(s => s.route)

@@ -84,7 +84,9 @@ describe('templates', () => {
 
 describe('shared links', () => {
   const pack = (value: unknown) => LZString.compressToEncodedURIComponent(JSON.stringify(value))
-  const client = { id: 'c', type: 'client', position: { x: 0, y: 0 }, data: { nodeType: 'client', label: 'C', status: 'idle', config: { nodeType: 'client', routes: [{ id: 'r', method: 'GET', path: '/', rps: 1e9 }] } } }
+  const route = { id: 'r', method: 'GET', path: '/', rps: 1e9 }
+  const client = { id: 'c', type: 'client', position: { x: 0, y: 0 }, data: { nodeType: 'client', label: 'C', status: 'idle', config: { nodeType: 'client', routes: [route] } } }
+  const withRoute = (change: object) => ({ ...client, data: { ...client.data, config: { nodeType: 'client', routes: [{ ...route, ...change }] } } })
 
   test.each(DRILLS)('every setting of $id survives a round trip', ({ graph }) => {
     expect(deserializeGraph(serializeGraph(graph.nodes, graph.edges))).toEqual(graph)
@@ -96,14 +98,44 @@ describe('shared links', () => {
     ['an unknown kind of node', pack({ nodes: [{ ...client, data: { ...client.data, nodeType: 'nuke' } }], edges: [] })],
     ['a node without a position', pack({ nodes: [{ ...client, position: null }], edges: [] })],
     ['a broken edge', pack({ nodes: [client], edges: [{ id: 1 }] })],
+    ['an object where text belongs', pack({ nodes: [withRoute({ path: { a: 1 } })], edges: [] })],
+    ['text where a number belongs', pack({ nodes: [withRoute({ rps: 'many' })], edges: [] })],
+    ['far too many routes', pack({ nodes: [{ ...client, data: { ...client.data, config: { nodeType: 'client', routes: Array(2000).fill(route) } } }], edges: [] })],
+    ['the same node twice', pack({ nodes: [client, client], edges: [] })],
+    ['null inside a list', pack({ nodes: [null], edges: [] })],
   ])('a link that is %s is refused and leaves the canvas alone', (_, param) => {
     store().addNode('cache', { x: 0, y: 0 })
     expect(store().loadFromURL(param)).toBe(false)
     expect(labels()).toEqual(['Cache'])
   })
 
-  test('a link cannot ask for an absurd amount of traffic', () => {
-    const { nodes } = deserializeGraph(pack({ nodes: [client], edges: [] }))
-    expect(nodes[0].data.config).toMatchObject({ routes: [{ rps: 1000 }] })
+  test('a link cannot ask for an absurd amount of traffic, however it is written', () => {
+    const noType = { ...client, data: { ...client.data, config: { routes: [route] } } }
+    const second = { ...client, id: 'c2' }
+    const { nodes } = deserializeGraph(pack({ nodes: [noType, second], edges: [] }))
+    const total = nodes.reduce((sum, n) => sum + (n.data.config.nodeType === 'client' ? n.data.config.routes[0].rps : 0), 0)
+    expect(total).toBeLessThanOrEqual(2000)
+  })
+
+  test('fields we do not know never reach the canvas', () => {
+    const hostile = { ...client, style: { backgroundImage: 'url(https://example.com)' }, className: 'x', domAttributes: {}, data: { ...client.data, extra: 1 } }
+    const { nodes: [node] } = deserializeGraph(pack({ nodes: [hostile], edges: [] }))
+    expect(Object.keys(node).sort()).toEqual(['data', 'id', 'position', 'type'])
+    expect(Object.keys(node.data).sort()).toEqual(['config', 'label', 'nodeType', 'status'])
+  })
+
+  test('links from older versions still open', () => {
+    const old = { ...client, data: { ...client.data, config: { nodeType: 'client', rps: 12, method: 'POST', path: '/a' } } }
+    const weights = { ...client, data: { ...client.data, config: { nodeType: 'client', rps: 10, routes: [{ id: 'x', method: 'GET', path: '/b', weight: 1 }] } } }
+    expect(deserializeGraph(pack({ nodes: [old], edges: [] })).nodes[0].data.config).toMatchObject({ routes: [{ method: 'POST', path: '/a', rps: 12 }] })
+    expect(deserializeGraph(pack({ nodes: [weights], edges: [] })).nodes[0].data.config).toMatchObject({ routes: [{ path: '/b', rps: 10 }] })
+  })
+
+  test.each(TEMPLATES)('the $name example survives a round trip', ({ id }) => {
+    loadTemplate(id)
+    const { nodes, edges } = store()
+    const copy = deserializeGraph(serializeGraph(nodes, edges))
+    expect(copy.nodes.map(n => n.data)).toEqual(nodes.map(n => n.data))
+    expect(copy.edges.map(e => [e.source, e.target])).toEqual(edges.map(e => [e.source, e.target]))
   })
 })

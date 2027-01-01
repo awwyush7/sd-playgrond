@@ -83,5 +83,6 @@ describe('accounts database', () => {
     await expect(as(ANA, `insert into systems (name, data, saved_at) select 'n' || i, '', now() from generate_series(1, 200) i`)).rejects.toThrow(/at most 200/)
     await as(ANA, `insert into systems (name, data, saved_at) select 'n' || i, '', now() from generate_series(1, 199) i`)
     await expect(as(ANA, `insert into systems (name, data, saved_at) values ('big', repeat('x', 100001), now())`)).rejects.toThrow(/check constraint/)
+    await expect(as(BEN, `insert into systems (name, data, saved_at) values ('wide', repeat('é', 50001), now())`)).rejects.toThrow(/check constraint/)
   })
 })

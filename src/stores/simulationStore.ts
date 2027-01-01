@@ -18,6 +18,8 @@ const TICK_MS = 100
 const TRANSIT_MS = 450
 const FAILURE_VISIBLE_MS = 600
 const MAX_DOTS_PER_EDGE_PER_TICK = 2
+// A tick has 100ms. Retries on top of retries can multiply into more work than any browser can do.
+const MAX_EVENTS_PER_TICK = 60_000
 
 interface StartOptions {
   disturbances?: Disturbance[]
@@ -35,6 +37,7 @@ interface SimulationState {
   inspectTrace: TraceStep[] | null
   inspectStepIndex: number
   tickIntervalRef: ReturnType<typeof setInterval> | null
+  tooMuch: boolean  // the last run was stopped because it was more than the browser can simulate
 }
 
 interface SimulationActions {
@@ -65,6 +68,7 @@ export const useSimulationStore = create<SimulationStore>()(
     inspectTrace: null,
     inspectStepIndex: 0,
     tickIntervalRef: null,
+    tooMuch: false,
 
     startSimulation: ({ disturbances, startAtMs = 0 } = {}) => {
       const existing = get().tickIntervalRef
@@ -118,11 +122,16 @@ export const useSimulationStore = create<SimulationStore>()(
           ({ nodes, edges } = graph)
           sim.setGraph(nodes, edges)
         }
-        sim.advanceTo(sim.now + TICK_MS * get().simSpeed)
+        if (graph.nodes.length === 0) return get().stopSimulation()
+        if (!sim.advanceTo(sim.now + TICK_MS * get().simSpeed, MAX_EVENTS_PER_TICK)) {
+          get().stopSimulation()
+          set({ tooMuch: true })
+          return
+        }
         publish()
       }, TICK_MS)
 
-      set({ ...EMPTY_RUN, status: 'running', tickIntervalRef: intervalId })
+      set({ ...EMPTY_RUN, status: 'running', tickIntervalRef: intervalId, tooMuch: false })
       publish()
     },
 

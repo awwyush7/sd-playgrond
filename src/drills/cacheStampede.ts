@@ -37,8 +37,8 @@ export const cacheStampede: Drill = {
     'Every visitor wants the same page. How many times does the database need to build it?',
   ],
   debrief: {
-    cause: 'Every 10 seconds the page in the cache expires. Until a new one is stored, every visitor is sent to the database, and they all ask for the same page. More than 50 copies of one query arrive before the first of them finishes. The database can build 20 pages a second, so the last ones would wait for over 2 seconds, and the Home API gives up after 1.5. This is called a cache stampede.',
-    fix: 'Let one request build the page, and let the others wait for its answer. The database gets one query each time instead of more than 50, and the visitors who arrive at that moment wait about 300ms. This is often called request coalescing or single flight.',
+    cause: 'Every 10 seconds the page in the cache expires. Until a new one is stored, every visitor is sent to the database, and they all ask for the same page. About 80 copies of one query arrive before the first of them finishes. The database can build 20 pages a second, so the last ones would wait for about 4 seconds, and the Home API gives up after 1.5. This is called a cache stampede.',
+    fix: 'Let one request build the page, and let the others wait for its answer. The database gets one query each time instead of about 80, and the visitors who arrive at that moment wait about 300ms. This is often called request coalescing or single flight.',
     traps: [
       { tried: 'Keep the page for 20 seconds', result: 'The freeze comes half as often, but it is just as bad each time.' },
       { tried: 'A bigger connection pool', result: 'The database still builds only 20 pages a second. More queries run at once, and each of them is slower.' },

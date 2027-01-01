@@ -8,7 +8,7 @@ export const loadShedding: Drill = {
   level: 'Hard',
   minutes: 7,
   summary: 'The ticket server is working at full speed. Almost no one gets a ticket.',
-  alert: 'Ticket sales opened a minute ago. The Ticket API is healthy and finishes about 100 purchases every second, but almost every fan gets an error.',
+  alert: 'Ticket sales opened a minute ago. The Ticket API is up and finishes about 100 purchases every second, but almost every fan gets an error.',
   context: [
     '130 fans try to buy every second, and a purchase takes about 200ms.',
     'The Ticket API has 20 workers, so it can finish about 100 purchases a second.',
@@ -42,7 +42,7 @@ export const loadShedding: Drill = {
     traps: [
       { tried: 'A longer timeout in the Web App', result: 'The line is 10 seconds long. Fans wait for 9 of them and then fail anyway.' },
       { tried: 'More workers', result: '24 workers finish about 120 purchases a second, which is still less than 130. The line fills up all the same.' },
-      { tried: 'No line at all', result: 'Traffic comes in bunches. Fans are refused during a bunch, although a worker would have been free a moment later.' },
+      { tried: 'No line at all, with 20 workers', result: 'Traffic comes in bunches. Fans are refused during a bunch, although a worker would have been free a moment later.' },
     ],
     reading: { title: 'Addressing Cascading Failures, from the Google SRE book', url: 'https://sre.google/sre-book/addressing-cascading-failures/' },
   },

@@ -35,7 +35,13 @@ decide what each user can see.
 | `VITE_SUPABASE_URL` | Project URL, `https://<project-ref>.supabase.co` |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | The key that starts with `sb_publishable_`. Never the secret one. |
 
-Add them for Preview first, try it on a preview link, and then add them for Production.
+Add them for Preview first, and try these on a preview link before you add them for Production:
+
+1. Sign in, solve a drill, and see it on a second device.
+2. Sign out, and sign in with another account. It must start empty.
+3. Delete the account from the Account window, and check in Supabase under **Authentication > Users** that it is gone.
+
+The automatic tests cover all of this, but against a stand-in and not against a real Supabase project.
 
 ## Good to know
 

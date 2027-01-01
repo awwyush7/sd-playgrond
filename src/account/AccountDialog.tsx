@@ -11,7 +11,7 @@ const SYNC_TEXT = {
 }
 
 export function AccountDialog({ onClose }: { onClose: () => void }) {
-  const { name, sync } = useAccountStore()
+  const { name, sync, refused } = useAccountStore()
   const [asking, setAsking] = useState<'sign-out' | 'delete' | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -28,14 +28,19 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
   }
 
   const signOut = (force: boolean) => run(async () => {
-    if (await (await loadSession()).signOut(force)) onClose()
-    else setAsking('sign-out')
+    if (!await (await loadSession()).signOut(force)) setAsking('sign-out')
   })
 
   return (
     <Dialog title="Your account" onClose={onClose}>
       <p className="mt-2 text-[15px] text-white break-all">{name}</p>
       <p className="mt-1 text-[14px] leading-relaxed" aria-live="polite">{SYNC_TEXT[sync]}</p>
+
+      {refused.length > 0 && (
+        <p className="mt-3 text-[14px] leading-relaxed text-orange-200">
+          Only in this browser: {refused.join(', ')}. {refused.length === 1 ? 'It is' : 'They are'} too large for your account, or your account already holds 200 systems.
+        </p>
+      )}
 
       {asking === null && (
         <div className="mt-5 flex flex-wrap gap-2">
@@ -58,11 +63,11 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
           <p className="text-[14px] leading-relaxed text-orange-200">This deletes your account, and the progress and systems stored in it. It cannot be undone. The copy in this browser stays.</p>
           <div className="mt-3 flex gap-2">
             <button className={button} onClick={() => setAsking(null)}>Keep my account</button>
-            <button disabled={busy} className={button} onClick={() => run(async () => { await (await loadSession()).deleteAccount(); onClose() })}>Delete it</button>
+            <button disabled={busy} className={button} onClick={() => run(async () => { await (await loadSession()).deleteAccount() })}>Delete it</button>
           </div>
         </div>
       )}
-      {asking === null && <p className="mt-4 text-[13px] leading-relaxed text-white/50">Signing out removes your progress and saved systems from this browser. They stay in your account.</p>}
+      {asking === null && <p className="mt-4 text-[13px] leading-relaxed text-white/50">Signing out removes your progress, saved systems and canvas from this browser. They stay in your account, with the canvas as a saved system.</p>}
       {error && <p role="alert" className="mt-4 text-[14px] text-orange-200">{error}</p>}
     </Dialog>
   )

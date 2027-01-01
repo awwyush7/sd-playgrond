@@ -87,7 +87,8 @@ export interface Simulation {
   succeeded: number
   failed: number
   setGraph: (nodes: AppNode[], edges: AppEdge[]) => void
-  advanceTo: (timeMs: number) => void
+  // Returns false when it stopped early because the limit on events was reached
+  advanceTo: (timeMs: number, maxEvents?: number) => boolean
   metrics: () => Map<string, NodeMetrics>
   history: () => HistoryPoint[]
 }
@@ -162,7 +163,11 @@ export function createSimulation(options: SimulationOptions): Simulation {
       },
     }
     if (timeoutMs !== Infinity) after(timeoutMs, () => call.onDone(false))
-    if (isLost(edge.target)) return
+    if (isLost(edge.target)) {
+      // A caller without a timeout of its own notices a dead connection in the end
+      if (timeoutMs === Infinity) after(CLIENT_TIMEOUT_MS, () => call.onDone(false))
+      return
+    }
     arrive(edge.target, call)
   }
 
@@ -223,7 +228,7 @@ export function createSimulation(options: SimulationOptions): Simulation {
         if (open(candidate) < open(edge)) edge = candidate
       }
     } else if (cfg.algorithm === 'key-hash') {
-      const copies = Math.max(1, Math.min(targets.length, cfg.copiesPerKey ?? 1))
+      const copies = Math.max(1, Math.min(targets.length, Math.floor(cfg.copiesPerKey ?? 1)))
       edge = targets[(call.key + (turn % copies)) % targets.length]
     }
 
@@ -249,7 +254,15 @@ export function createSimulation(options: SimulationOptions): Simulation {
     const hit = (state.entries.get(call.key) ?? -1) > now
     const next = outgoing.get(node.id)?.[0]
     state.lookups.push({ at: now, hit })
-    if (hit || !next) return after(duration(cfg.hitLatencyMs), () => complete(node.id, call, true))
+    if (hit) return after(duration(cfg.hitLatencyMs), () => complete(node.id, call, true))
+    // An entry that is still fresh keeps its expiry, even if a slower query for it finishes later
+    const store = () => { if ((state.entries.get(call.key) ?? -1) <= now) state.entries.set(call.key, now + ttlMs) }
+    if (!next) {
+      return after(duration(cfg.missLatencyMs), () => {
+        store()
+        complete(node.id, call, true)
+      })
+    }
 
     const merge = cfg.coalesce === 'on'
     const waiting = state.loading.get(call.key)
@@ -261,7 +274,7 @@ export function createSimulation(options: SimulationOptions): Simulation {
     after(duration(cfg.missLatencyMs), () => {
       // The limit is needed when requests are merged: one lost answer would block the key for good
       send(next, call, merge ? CLIENT_TIMEOUT_MS : Infinity, false, ok => {
-        if (ok) state.entries.set(call.key, now + ttlMs)
+        if (ok) store()
         complete(node.id, call, ok)
         if (!merge) return
         const waiters = state.loading.get(call.key) ?? []
@@ -449,13 +462,15 @@ export function createSimulation(options: SimulationOptions): Simulation {
       for (const id of nodes.keys()) drain(id)  // a larger pool takes effect at once
     },
 
-    advanceTo(timeMs) {
-      while (events.peekTime() <= timeMs) {
+    advanceTo(timeMs, maxEvents = Infinity) {
+      for (let count = 0; events.peekTime() <= timeMs; count++) {
+        if (count >= maxEvents) return false
         const event = events.pop()!
         now = event.at
         event.run()
       }
       now = Math.max(now, timeMs)
+      return true
     },
 
     metrics() {

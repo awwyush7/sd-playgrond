@@ -1,11 +1,11 @@
 import { createClient, type Session } from '@supabase/supabase-js'
 import { mergeProgress, type DrillProgress, type Progress } from '../drills/progress'
 import { useProgressStore } from '../stores/progressStore'
-import { useSavedStore } from '../stores/savedStore'
+import { isOwnWork, markOpened, readDraft, rescueDraft, useSavedStore, writeDraft, type SavedSystem } from '../stores/savedStore'
 import { readStorage, writeStorage } from '../utils/storage'
 import { useAccountStore, type Provider } from './accountStore'
 import { SUPABASE_KEY, SUPABASE_URL } from './config'
-import { mergeSystems, type Deletion } from './mergeSystems'
+import { mergeSystems, type Base } from './mergeSystems'
 
 /*
  * The browser always works on its own copy. Signing in adds a sync: read the account, merge, write
@@ -14,16 +14,18 @@ import { mergeSystems, type Deletion } from './mergeSystems'
 
 const LINK_KEY = 'sd-playground-account'
 const SYNC_DELAY_MS = 1500
+const DRILL_ID = /^[a-z0-9-]{1,60}$/  // the same rule as in the database
 
 const supabase = createClient(SUPABASE_URL!, SUPABASE_KEY!)
 
-// Which account the data in this browser belongs to
-interface Link { userId: string; syncedAt: number; deletions: Deletion[] }
+// Which account the data in this browser belongs to, and what that account held at the last sync.
+// It outlives the session, so work done after a session ran out still finds its way.
+interface Link { userId: string; name: string; systems: Base; progress: string }
 
 function readLink(): Link | null {
   try {
     const link = JSON.parse(readStorage(LINK_KEY) ?? 'null') as Link | null
-    return link && typeof link.userId === 'string' && Array.isArray(link.deletions) ? link : null
+    return link && typeof link.userId === 'string' && typeof link.systems === 'object' ? link : null
   } catch { return null }
 }
 
@@ -47,46 +49,63 @@ export function start() {
   // Supabase holds a lock while this callback runs, so the work has to start after it returns
   supabase.auth.onAuthStateChange((_event, session) => { setTimeout(() => enter(session), 0) })
   useProgressStore.subscribe(scheduleSync)
-  useSavedStore.subscribe((now, before) => {
-    if (applying || !userId) return
-    const link = readLink()
-    const gone = before.systems.filter(s => !now.systems.some(n => n.name === s.name))
-    if (link && gone.length > 0) {
-      writeLink({ ...link, deletions: [...link.deletions, ...gone.map(s => ({ name: s.name, at: Date.now() }))] })
-    }
-    scheduleSync()
-  })
+  useSavedStore.subscribe(scheduleSync)
   window.addEventListener('online', scheduleSync)
 }
 
 function enter(session: Session | null) {
+  const before = userId
   const next = session?.user.id ?? null
-  if (!session || !next) {
+  if (next !== null && next === before) return  // only the token was refreshed
+
+  // Someone signed out, or switched accounts, in another tab. Nothing of theirs may stay in the
+  // memory of this tab, and loading the page again is the one sure way to drop all of it.
+  if (before !== null && readLink()?.userId !== before) {
     userId = null
-    useAccountStore.setState({ status: 'signed-out', name: '' })
+    window.location.replace('/')
     return
   }
-  if (next === userId) return  // only the token was refreshed
-  userId = next
-  const { email, user_metadata: meta } = session.user
-  useAccountStore.setState({ status: 'signed-in', name: email ?? meta.user_name ?? 'Signed in', dialogOpen: false, notice: null })
 
-  const link = readLink()
-  if (link?.userId !== next) {
-    if (link) clearLocal()  // it belongs to the account that was used here before
-    writeLink({ userId: next, syncedAt: 0, deletions: [] })
+  if (!session || !next) {
+    userId = null
+    useAccountStore.setState({ status: 'signed-out', name: '', waitingFor: null })
+    return
   }
+
+  const { email, user_metadata: meta } = session.user
+  const name: string = email ?? meta.user_name ?? 'Signed in'
+  const link = readLink()
+  const foreign = link !== null && link.userId !== next
+  useAccountStore.setState({ status: 'signed-in', name, dialogOpen: false, notice: null, waitingFor: foreign && hasUnsavedWork(link) ? link.name : null })
+  if (useAccountStore.getState().waitingFor !== null) return  // the user decides first, see takeOver()
+
+  if (foreign) clearBrowser()
+  userId = next
+  if (foreign || !link) writeLink({ userId: next, name, systems: {}, progress: '{}' })
   void sync()
 }
 
-function clearLocal() {
-  apply({}, [])
+// Is there anything here that the linked account does not have yet?
+function hasUnsavedWork(link: Link): boolean {
+  const { systems } = useSavedStore.getState()
+  const draft = readDraft()
+  return systems.some(s => link.systems[s.name] !== s.savedAt)
+    || JSON.stringify(useProgressStore.getState().progress) !== link.progress
+    || (draft !== null && isOwnWork(draft) && !systems.some(s => s.data === draft))
 }
 
-function apply(progress: Progress, systems: Parameters<ReturnType<typeof useSavedStore.getState>['setAll']>[0]) {
+// Removes everything that belongs to a person from this browser
+function clearBrowser() {
+  writeLink(null)
+  apply(() => ({}), () => [])
+  writeDraft(null)
+  markOpened(null)
+}
+
+function apply(progress: (now: Progress) => Progress, systems: (now: SavedSystem[]) => SavedSystem[]) {
   applying = true
-  useProgressStore.getState().setAll(progress)
-  useSavedStore.getState().setAll(systems)
+  useProgressStore.getState().change(progress)
+  useSavedStore.getState().change(systems)
   applying = false
 }
 
@@ -110,13 +129,17 @@ function sync(): Promise<boolean> {
     let ok: boolean
     do {
       again = false
-      ok = await syncOnce().then(() => true, () => false)
+      ok = await oneTabAtATime(syncOnce).then(() => true, () => false)
     } while (ok && again)
     useAccountStore.setState({ sync: ok ? 'saved' : 'failed' })
     return ok
   })().finally(() => { running = null })
   return running
 }
+
+// Tabs share the data and the record of the last sync, so two syncs at once would mislead each other
+const oneTabAtATime = (run: () => Promise<void>): Promise<void> =>
+  navigator.locks ? navigator.locks.request('sd-playground-sync', run) : run()
 
 interface ProgressRow { drill_id: string; tries: number; hints: number; saw_answer: boolean; solved: boolean; solved_at: string | null }
 interface SystemRow { name: string; data: string; saved_at: string }
@@ -129,43 +152,55 @@ const toRow = (id: string, p: DrillProgress): ProgressRow => ({
   solved_at: p.solvedAt === null ? null : new Date(p.solvedAt).toISOString(),
 })
 
+async function sessionBelongsTo(owner: string) {
+  const { data } = await supabase.auth.getSession()
+  return data.session?.user.id === owner && userId === owner
+}
+
 async function syncOnce() {
   const owner = userId
-  if (!owner) return
+  if (!owner || !await sessionBelongsTo(owner)) return
   const [progressRows, systemRows] = await Promise.all([
-    supabase.from('progress').select('drill_id, tries, hints, saw_answer, solved, solved_at').throwOnError(),
-    supabase.from('systems').select('name, data, saved_at').throwOnError(),
+    supabase.from('progress').select('drill_id, tries, hints, saw_answer, solved, solved_at').eq('user_id', owner).throwOnError(),
+    supabase.from('systems').select('name, data, saved_at').eq('user_id', owner).throwOnError(),
   ])
+  if (!await sessionBelongsTo(owner)) return  // signed out while the answer was on its way
   const link = readLink()
-  if (userId !== owner || link?.userId !== owner) return  // signed out while the answer was on its way
+  if (link?.userId !== owner) return
 
-  // From here to apply() nothing waits, so no change made by the user can slip in between
-  const syncedAt = Date.now()
+  // From here to the end of apply() nothing waits, so no change made by the user can slip in between
   const remote: Progress = Object.fromEntries((progressRows.data as ProgressRow[]).map(r => [r.drill_id, toEntry(r)]))
-  const progress = mergeProgress(useProgressStore.getState().progress, remote)
-  const plan = mergeSystems({
-    local: useSavedStore.getState().systems,
-    remote: (systemRows.data as SystemRow[]).map(r => ({ name: r.name, data: r.data, savedAt: Date.parse(r.saved_at) })),
-    syncedAt: link.syncedAt,
-    deletions: link.deletions,
-  })
-  apply(progress, plan.systems)
+  const remoteSystems = (systemRows.data as SystemRow[]).map(r => ({ name: r.name, data: r.data, savedAt: Date.parse(r.saved_at) }))
+  let progress: Progress = {}
+  let plan = mergeSystems([], [], {})
+  apply(
+    local => (progress = mergeProgress(local, remote)),
+    local => (plan = mergeSystems(local, remoteSystems, link.systems)).systems,
+  )
 
-  const changed = Object.entries(progress).filter(([id, p]) => JSON.stringify(p) !== JSON.stringify(remote[id]))
+  // The owner is always sent along. If the session has changed hands by now, the database refuses the row.
+  await Promise.all(plan.remove.map(name => supabase.from('systems').delete().eq('user_id', owner).eq('name', name).throwOnError()))
+  const changed = Object.entries(progress).filter(([id, p]) => DRILL_ID.test(id) && JSON.stringify(p) !== JSON.stringify(remote[id]))
   if (changed.length > 0) {
-    await supabase.from('progress').upsert(changed.map(([id, p]) => toRow(id, p))).throwOnError()
+    await supabase.from('progress').upsert(changed.map(([id, p]) => ({ user_id: owner, ...toRow(id, p) }))).throwOnError()
   }
-  if (plan.upload.length > 0) {
-    await supabase.from('systems').upsert(plan.upload.map(s => ({ name: s.name, data: s.data, saved_at: new Date(s.savedAt).toISOString() }))).throwOnError()
-  }
-  // One by one, because a list would need its own escaping for names with quotes or commas
-  await Promise.all(plan.remove.map(name => supabase.from('systems').delete().eq('name', name).throwOnError()))
 
-  const latest = readLink()
-  if (latest?.userId === owner) {
-    writeLink({ userId: owner, syncedAt, deletions: latest.deletions.filter(d => d.at > syncedAt) })
-  }
+  // One request each, so that a system the database does not accept cannot hold up the others
+  const refused: string[] = []
+  await Promise.all(plan.upload.map(async s => {
+    const { error } = await supabase.from('systems').upsert({ user_id: owner, name: s.name, data: s.data, saved_at: new Date(s.savedAt).toISOString() })
+    if (error && !isRefusal(error.code)) throw error
+    if (error) refused.push(s.name)
+  }))
+
+  if (readLink()?.userId !== owner) return
+  const accepted = plan.systems.filter(s => !refused.includes(s.name))
+  writeLink({ ...link, systems: Object.fromEntries(accepted.map(s => [s.name, s.savedAt])), progress: JSON.stringify(progress) })
+  useAccountStore.setState({ refused })
 }
+
+// Postgres error classes 22 (bad data) and 23 (broken rule): trying the same row again cannot help
+const isRefusal = (code: string | undefined) => /^2[23]/.test(code ?? '')
 
 // ── Actions ────────────────────────────────────────────────────────────────
 
@@ -195,18 +230,34 @@ export const syncNow = () => sync()
 
 // Returns false when the last changes could not be saved first. Pass force to sign out anyway.
 export async function signOut(force = false): Promise<boolean> {
-  if (!force && !await sync()) return false
-  userId = null
-  writeLink(null)
-  clearLocal()
-  await supabase.auth.signOut({ scope: 'local' })
+  rescueDraft()  // the canvas is about to be cleared, so it goes into the account as a saved system
+  if (!await sync() && !force) return false
+  await endSession(clearBrowser)
   return true
 }
 
 // Removes the account and everything stored with it. The copy in this browser stays.
 export async function deleteAccount() {
   await supabase.rpc('delete_account').throwOnError()
+  await endSession(() => writeLink(null))
+}
+
+// Another account was used in this browser and left work behind that it never received
+export async function takeOver(remove: boolean) {
+  if (remove) {
+    clearBrowser()
+    const { data } = await supabase.auth.getSession()
+    enter(data.session)
+  } else {
+    await supabase.auth.signOut({ scope: 'local' })
+  }
+}
+
+// Loads the page again at the end, so that nothing of the old session stays in memory
+async function endSession(cleanUp: () => void) {
   userId = null
-  writeLink(null)
+  clearTimeout(timer)
+  cleanUp()
   await supabase.auth.signOut({ scope: 'local' })
+  window.location.replace('/')
 }

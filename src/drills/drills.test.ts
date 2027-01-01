@@ -37,7 +37,7 @@ const TRAPS: Record<string, Array<[KnobValues, Verdict['failedOn']]>> = {
   ],
   'every-ten-seconds': [
     [{ ttl: 20_000 }, ['success']],
-    [{ pool: 100 }, ['success']],
+    [{ pool: 100 }, ['success', 'latency']],
     [{ timeout: 2000 }, ['success', 'latency']],
     [{ ttl: 20_000, pool: 100, timeout: 2000 }, ['success']],
   ],

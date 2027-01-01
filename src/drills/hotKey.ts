@@ -11,8 +11,8 @@ export const hotKey: Drill = {
   concept: 'Hot keys',
   level: 'Medium',
   minutes: 5,
-  summary: 'Three of the four databases are almost idle. The site is still slow.',
-  alert: 'Posts have been slow to open since this morning, when one of them went viral. The database team says the four shards together are using about 60% of what they can do, so they see no reason to add more.',
+  summary: 'Three of the four databases are almost idle. The site still cannot keep up.',
+  alert: 'Since this morning, when one post went viral, most posts take seconds to open or do not open at all. The database team says the four shards together can answer 480 reads a second. Readers only ask for 300, so they see no reason to add more.',
   context: [
     'Readers open 300 posts a second.',
     'Each post is stored on one shard, chosen by the ID of the post.',
@@ -41,7 +41,7 @@ export const hotKey: Drill = {
     'All reads of the viral post go to one shard. Count how many reads each shard would get if two, three or four shards had a copy.',
   ],
   debrief: {
-    cause: 'About 60% of the reads are for one post, and that post is stored on Shard 1. So Shard 1 gets about 210 reads a second and can answer 120. The other three get about 30 each. The average looks healthy, which is why the database team saw no problem. More shards would not help, because the viral post would still be on one of them. This is called a hot key.',
+    cause: 'About 60% of the reads are for one post, and that post is stored on Shard 1. So Shard 1 gets about 210 reads a second and can answer 120. The other three get about 30 each. The total looks fine, which is why the database team saw no problem. More shards would not help, because the viral post would still be on one of them. This is called a hot key.',
     fix: 'Store a copy of each post on several shards and spread the reads over them. With 3 copies, the busiest shard gets about 90 reads a second, which leaves room for bursts. The price is that every change to a post has to be written 3 times.',
     traps: [
       { tried: '2 copies', result: 'The two busiest shards get about 120 reads a second each, which is exactly their limit. Every burst still builds a line.' },

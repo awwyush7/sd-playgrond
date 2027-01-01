@@ -15,7 +15,7 @@ create table public.progress (
 create table public.systems (
   user_id  uuid        not null default auth.uid() references auth.users (id) on delete cascade,
   name     text        not null check (char_length(name) between 1 and 80),
-  data     text        not null check (char_length(data) <= 100000),
+  data     text        not null check (octet_length(data) <= 100000),
   saved_at timestamptz not null,
   primary key (user_id, name)
 );
@@ -38,6 +38,8 @@ language plpgsql security definer set search_path = '' as $$
 declare
   owned integer;
 begin
+  -- One insert at a time per user, so that parallel requests cannot all pass the check at once
+  perform pg_advisory_xact_lock(hashtext(tg_table_name), hashtext(new.user_id::text));
   execute format('select count(*) from public.%I where user_id = $1', tg_table_name) into owned using new.user_id;
   if owned > 200 then
     raise exception 'An account can hold at most 200 rows in %', tg_table_name using errcode = 'check_violation';

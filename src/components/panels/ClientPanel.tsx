@@ -173,11 +173,13 @@ export function NumberInput({
   defaultValue,
   min,
   max,
+  decimals = false,
   onCommit,
 }: {
   defaultValue: number
   min?: number
   max?: number
+  decimals?: boolean
   onCommit: (v: number) => void
 }) {
   const ref = useRef<HTMLInputElement>(null)
@@ -186,12 +188,14 @@ export function NumberInput({
       ref={ref}
       key={defaultValue}  // shows the new value when it changes from outside, for example by undo
       type="number"
+      step={decimals ? 'any' : 1}
       defaultValue={defaultValue}
       min={min}
       max={max}
       onBlur={() => {
         if (!ref.current) return
-        const typed = parseFloat(ref.current.value)
+        const entered = parseFloat(ref.current.value)
+        const typed = decimals ? entered : Math.round(entered)
         const v = isNaN(typed) ? defaultValue : Math.min(max ?? Infinity, Math.max(min ?? -Infinity, typed))
         ref.current.value = String(v)
         if (v !== defaultValue) onCommit(v)

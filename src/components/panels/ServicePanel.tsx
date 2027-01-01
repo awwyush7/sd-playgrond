@@ -29,6 +29,7 @@ export function ServicePanel({ nodeId }: { nodeId: string }) {
 
       <Field label="Error rate (%)">
         <NumberInput
+          decimals
           defaultValue={cfg.errorRate}
           min={0}
           max={100}

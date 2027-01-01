@@ -189,6 +189,23 @@ describe('cache with a TTL', () => {
     expect(results.length).toBeGreaterThan(3500)
   })
 
+  test('the entry expires one TTL after it was first stored, however many queries were running', () => {
+    const fills: number[] = []
+    const g = cached({ ttlMs: 5000 })
+    const sim = createSimulation({ ...g, seed: 2, onHop: h => { if (h.targetNodeId === 'db') fills.push(Math.floor(sim.now / 1000)) } })
+    sim.advanceTo(40_000)
+    const starts = [...new Set(fills)].filter((s, i, all) => i === 0 || s > all[i - 1] + 1)
+    for (let i = 1; i < starts.length; i++) expect(starts[i] - starts[i - 1]).toBeLessThanOrEqual(6)
+    expect(starts.length).toBeGreaterThanOrEqual(7)
+  })
+
+  test('a cache with nothing behind it stores what it was asked for', () => {
+    const g = cached({})
+    const sim = createSimulation({ nodes: g.nodes.slice(0, 2), edges: g.edges.slice(0, 1), seed: 1 })
+    sim.advanceTo(3000)
+    expect(sim.metrics().get('cache')!.hitRate).toBe(100)
+  })
+
   test('each key expires on its own', () => {
     expect(queries(cached({ coalesce: 'on', ttlMs: 60_000 }, 50), 20_000).sent).toBe(50)
   })
@@ -235,6 +252,29 @@ describe('key-hash routing', () => {
     for (const part of [a, b, c]) expect(part).toBeCloseTo(1 / 3, 2)
     expect(d).toBe(0)
   })
+})
+
+test('a balancer does not hold a lost call against a target forever', () => {
+  const g = {
+    nodes: [
+      node('client', 'Client', 0, 0, { nodeType: 'client', routes: [{ id: 'r', method: 'GET', path: '/', rps: 100 }] }),
+      node('lb', 'LB', 0, 0, { nodeType: 'load-balancer', algorithm: 'least-connections' }),
+      ...['a', 'b'].map(id => node(id, id, 0, 0, { nodeType: 'service', latencyMs: 20, errorRate: 0 })),
+    ],
+    edges: [edge('client', 'lb'), edge('lb', 'a'), edge('lb', 'b')],
+    disturbances: [{ nodeId: 'b', fromMs: 0, untilMs: 5000, latencyFactor: 1, lostPct: 100 }],
+  }
+  const sim = createSimulation({ ...g, seed: 1 })
+  sim.advanceTo(30_000)
+  expect(sim.metrics().get('b')!.throughput).toBeGreaterThan(30)
+})
+
+test('advanceTo stops at the limit on events, and can go on afterwards', () => {
+  const sim = createSimulation(graph(100, 5))
+  expect(sim.advanceTo(10_000, 50)).toBe(false)
+  expect(sim.now).toBeLessThan(10_000)
+  expect(sim.advanceTo(10_000)).toBe(true)
+  expect(sim.now).toBe(10_000)
 })
 
 test('a lost call is only noticed when the caller times out', () => {

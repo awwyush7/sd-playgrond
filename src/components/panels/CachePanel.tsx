@@ -37,7 +37,7 @@ export function CachePanel({ nodeId }: { nodeId: string }) {
         </>
       ) : (
         <Field label="Hit rate (%)">
-          <NumberInput defaultValue={cfg.hitRate} min={0} max={100} onCommit={v => update({ hitRate: v })} />
+          <NumberInput decimals defaultValue={cfg.hitRate} min={0} max={100} onCommit={v => update({ hitRate: v })} />
         </Field>
       )}
 

@@ -31,7 +31,11 @@ export function SimObserver() {
   const succeeded = useSimulationStore(s => s.succeededCount)
   const nodes = useGraphStore(s => s.nodes)
 
-  const observation = status === 'running' ? observe(nodes, metrics, succeeded, failed) : null
+  const tooMuch = useSimulationStore(s => s.tooMuch)
+
+  const observation = tooMuch && status === 'idle'
+    ? { kind: 'warn' as const, text: 'The run was stopped. This system makes more calls than your browser can simulate. Lower the traffic or the number of retries.' }
+    : status === 'running' ? observe(nodes, metrics, succeeded, failed) : null
   if (!observation) return null
 
   return (

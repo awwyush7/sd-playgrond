@@ -6,22 +6,21 @@ import { ConfigPanel } from '../components/ui/ConfigPanel'
 import { InspectPanel } from '../components/ui/InspectPanel'
 import { MetricsBar } from '../components/ui/MetricsBar'
 import { Palette } from '../components/ui/Palette'
+import { stepHistory } from '../components/ui/stepHistory'
 import { Toolbar } from '../components/ui/Toolbar'
 import { useGraphStore } from '../stores/graphStore'
 import { useRouteStore } from '../stores/routeStore'
-import { readDraft, useSavedStore, writeDraft } from '../stores/savedStore'
+import { markOpened, readDraft, rescueDraft, writeDraft } from '../stores/savedStore'
 import { useSimulationStore } from '../stores/simulationStore'
 import type { AppNode, NodeType } from '../types'
 import { loadTemplate } from '../utils/templates'
 import { serializeGraph } from '../utils/urlShare'
 
 const AUTOSAVE_MS = 400
-const EARLIER_CANVAS = 'Canvas before the shared link'
-
-const sameNodes = (a: AppNode[], b: AppNode[]) => a.length === b.length && a.every((n, i) => n.id === b[i].id)
+interface Notice { text: string; isProblem: boolean }
 
 // Puts the right system on the canvas: the user's own draft, and on top of it whatever the link asks for
-function openFromRoute(): string | null {
+function openFromRoute(): Notice | null {
   const graph = useGraphStore.getState()
   const { route, replace } = useRouteStore.getState()
   if (route.page !== 'build') return null
@@ -30,17 +29,25 @@ function openFromRoute(): string | null {
     if (draft) graph.loadFromURL(draft)
   }
   if (!graph.recording) graph.setRecording(true)  // from here on, so that undo never goes back past the draft
+  if (!route.template && !route.graph) return null
 
-  let problem: string | null = null
-  if (route.template) loadTemplate(route.template)
-  if (route.graph) {
+  // Undo is gone once the page is left, so work of the user that is about to be replaced is saved first
+  saveDraft()
+  const rescued = rescueDraft()
+  const opened = route.graph ? graph.loadFromURL(route.graph) : (loadTemplate(route.template!), true)
+  if (opened) {
     const { nodes, edges } = useGraphStore.getState()
-    if (!graph.loadFromURL(route.graph)) problem = 'This link is damaged or incomplete, so the system in it could not be opened. Ask for the link again.'
-    else if (nodes.length > 0 && !sameNodes(nodes, useGraphStore.getState().nodes)) useSavedStore.getState().save(EARLIER_CANVAS, serializeGraph(nodes, edges))
+    markOpened(serializeGraph(nodes, edges))
   }
   // Edits are kept in the draft, so reloading must bring back the draft and not the original link
-  if (route.template || route.graph) replace({ page: 'build' })
-  return problem
+  replace({ page: 'build' })
+  if (!opened) return { isProblem: true, text: 'This link is damaged or incomplete, so the system in it could not be opened. Ask for the link again.' }
+  return rescued ? { isProblem: false, text: `Your own canvas was kept. You can find it under Saved, as “${rescued}”.` } : null
+}
+
+function saveDraft() {
+  const { nodes, edges } = useGraphStore.getState()
+  writeDraft(nodes.length > 0 ? serializeGraph(nodes, edges) : null)
 }
 
 function autosave() {
@@ -48,8 +55,7 @@ function autosave() {
   const save = () => {
     clearTimeout(timer)
     timer = undefined
-    const { nodes, edges } = useGraphStore.getState()
-    writeDraft(nodes.length > 0 ? serializeGraph(nodes, edges) : null)
+    saveDraft()
   }
   const stop = useGraphStore.subscribe((now, before) => {
     if (now.nodes === before.nodes && now.edges === before.edges) return
@@ -71,9 +77,7 @@ function undoKeys(e: KeyboardEvent) {
   const key = e.key.toLowerCase()
   if (key !== 'z' && key !== 'y') return
   e.preventDefault()
-  const { undo, redo } = useGraphStore.getState()
-  if (key === 'y' || e.shiftKey) redo()
-  else undo()
+  stepHistory(key === 'y' || e.shiftKey ? 'redo' : 'undo')
 }
 
 export default function BuildPage() {
@@ -82,7 +86,7 @@ export default function BuildPage() {
 
 function Builder() {
   const { screenToFlowPosition, fitView } = useReactFlow()
-  const [problem, setProblem] = useState<string | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
   const empty = useGraphStore(s => s.nodes.length === 0)
   const selected = useGraphStore(s => s.selectedNodeId)
   const setSelected = useGraphStore(s => s.setSelectedNode)
@@ -103,8 +107,8 @@ function Builder() {
   // Runs after the effect above, so that what it opens is autosaved too. It also runs when a link to
   // another template is followed while the builder is open.
   useEffect(() => {
-    const message = openFromRoute()
-    if (message) setTimeout(() => setProblem(message), 0)
+    const found = openFromRoute()
+    if (found) setTimeout(() => setNotice(found), 0)
   }, [route])
 
   // The first node goes to the middle. Later ones go to the right of the last one, the way traffic flows.
@@ -131,13 +135,13 @@ function Builder() {
         <div className="flex flex-col flex-1 min-w-0">
           <div className="flex-1 relative overflow-hidden">
             <Canvas locked={false} />
-            {problem && (
-              <div role="alert" className="absolute top-4 left-1/2 -translate-x-1/2 z-20 w-[min(460px,calc(100%-32px))] flex gap-4 rounded-md border border-orange-400/40 bg-[#17181c] px-4 py-3 text-[14px] text-orange-200">
-                <p>{problem}</p>
-                <button onClick={() => setProblem(null)} className="text-white/70 hover:text-white self-start">Close</button>
+            {notice && (
+              <div role={notice.isProblem ? 'alert' : 'status'} className={`absolute top-4 left-1/2 -translate-x-1/2 z-20 w-[min(460px,calc(100%-32px))] flex gap-4 rounded-md border bg-[#17181c] px-4 py-3 text-[14px] ${notice.isProblem ? 'border-orange-400/40 text-orange-200' : 'border-white/20 text-white/80'}`}>
+                <p>{notice.text}</p>
+                <button onClick={() => setNotice(null)} className="ml-auto text-white/70 hover:text-white self-start">Close</button>
               </div>
             )}
-            {empty && !problem && (
+            {empty && !notice && (
               <div className="absolute inset-0 grid place-items-center pointer-events-none px-6">
                 <p className="max-w-[340px] text-center text-[15px] leading-relaxed text-white/60">
                   Add a client and a service, and connect them by dragging from one dot to the other. Or open an example from Templates.
