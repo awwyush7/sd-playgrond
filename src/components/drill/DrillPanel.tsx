@@ -3,6 +3,7 @@ import { useDrillStore, type Attempt } from '../../stores/drillStore'
 import { useSimulationStore } from '../../stores/simulationStore'
 import { useProgressStore } from '../../stores/progressStore'
 import { DRILLS } from '../../drills'
+import { explainAttempt } from '../../drills/explain'
 import type { Drill, Knob, KnobValue, KnobValues } from '../../drills/types'
 import { formatMs, formatPct } from '../../utils/format'
 import { outline, solid } from '../layout/buttons'
@@ -19,13 +20,21 @@ function formatKnob(value: KnobValue, unit?: string): string {
   return unit === 'ms' && Number(value) >= 1000 ? `${Number(value) / 1000}s` : `${value}${unit ?? ''}`
 }
 
+const changedKnobs = (drill: Drill, values: KnobValues) => drill.knobs.filter(k => values[k.id] !== k.initial)
+
 function describe(drill: Drill, values: KnobValues): string {
-  const changed = drill.knobs.filter(k => values[k.id] !== k.initial).map(k => {
+  const changed = changedKnobs(drill, values).map(k => {
     const value = values[k.id]
     const text = k.kind === 'choice' ? k.options.find(o => o.value === value)?.label : formatKnob(value, k.unit)
     return `${k.label}: ${text}`
   })
   return changed.length > 0 ? changed.join(', ') : 'No changes'
+}
+
+function reasonsFor(drill: Drill, values: KnobValues): string[] {
+  if (changedKnobs(drill, values).length === 0) return ['You have not changed anything yet. This is the incident as it happened.']
+  const reasons = explainAttempt(drill, values)
+  return reasons.length > 0 ? reasons : ['No single reason fits this mix of settings. Change one at a time to see what each of them does.']
 }
 
 export function DrillPanel({ drill }: { drill: Drill }) {
@@ -179,6 +188,12 @@ function Result({ drill, attempt }: { drill: Drill; attempt: Attempt }) {
     <section className="rounded-[6px] bg-panel p-5">
       <h2 className={`display text-[24px] leading-tight ${passed ? 'text-ok-ink' : 'text-fail-ink'}`}>{passed ? '✓ Fixed' : '✕ Not fixed yet'}</h2>
       <p className="text-[14px] mt-1">{describe(drill, attempt.values)}</p>
+      {!passed && (
+        <div className="mt-4 space-y-2 text-ink">
+          <h3 className="text-[15px] font-semibold">Why this is not enough</h3>
+          {reasonsFor(drill, attempt.values).map(reason => <p key={reason}>{reason}</p>)}
+        </div>
+      )}
       <OutageStrip strip={strip} className="w-full h-12 mt-4" />
       <p className="text-[13px] mt-1.5">The first minute of one run with your settings. Red seconds miss the goal.</p>
       <dl className="mt-4 grid grid-cols-[1fr_auto_auto] gap-x-5 gap-y-1 text-[15px]">

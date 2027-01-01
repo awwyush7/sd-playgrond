@@ -41,13 +41,40 @@ export const hotKey: Drill = {
     'Compare the traffic of the four shards. Why is it so uneven?',
     'All reads of the viral post go to one shard. Count how many reads each shard would get if two, three or four shards had a copy.',
   ],
+  wrongTurns: [
+    {
+      tried: 'Only a shorter timeout', result: 'Readers of the viral post get an error sooner. Shard 1 still does the work that they gave up on.',
+      when: { timeout: 'down', retries: 0, copies: 1 }, example: { timeout: 200 }, failsOn: ['success'],
+    },
+    {
+      tried: 'A longer timeout', result: 'Shard 1 gets about 210 reads a second and can answer 120. Its line keeps growing, so waiting longer does not help.',
+      when: { timeout: 'up', copies: 1 }, example: { timeout: 5000 }, failsOn: ['success', 'latency'],
+    },
+    {
+      tried: 'A smaller connection pool', result: 'With fewer connections, Shard 1 can answer even less than 120 reads a second.',
+      when: { pool: 'down', copies: [1, 2] }, example: { pool: 2 }, failsOn: ['success', 'latency'],
+    },
+    {
+      tried: 'Enough copies, with a small pool', result: 'The reads are spread out now, but one connection answers only about 25 reads a second, so each shard needs more of them.',
+      when: { pool: 'down', copies: [3, 4] }, example: { copies: 3, pool: 2 }, failsOn: ['success', 'latency'],
+    },
+  ],
   debrief: {
     cause: 'About 60% of the reads are for one post, and that post is stored on Shard 1. So Shard 1 gets about 210 reads a second and can answer 120. The other three get about 30 each. The total looks fine, which is why the database team saw no problem. More shards would not help, because the viral post would still be on one of them. This is called a hot key.',
     fix: 'Store a copy of each post on several shards and spread the reads over them. With 3 copies, the busiest shard gets about 90 reads a second, which leaves room for bursts. The price is that every change to a post has to be written 3 times.',
     traps: [
-      { tried: '2 copies', result: 'The two busiest shards get about 120 reads a second each, which is exactly their limit. Every burst still builds a line.' },
-      { tried: 'A bigger connection pool', result: 'Shard 1 already does all the work it can. More connections only make each query slower.' },
-      { tried: 'A short timeout with retries', result: 'A retry asks for the same post, so it goes back to the same shard and adds to its load.' },
+      {
+        tried: '2 copies', result: 'The two busiest shards get about 120 reads a second each, which is exactly their limit. Every burst still builds a line.',
+        when: { copies: 2 }, example: { copies: 2 }, failsOn: ['latency'],
+      },
+      {
+        tried: 'A bigger connection pool', result: 'Shard 1 already does all the work it can. More connections only make each query slower.',
+        when: { pool: 'up', copies: [1, 2] }, example: { pool: 40 }, failsOn: ['success', 'latency'],
+      },
+      {
+        tried: 'A short timeout with retries', result: 'A retry asks for the same post, so it goes back to the same shard and adds to its load.',
+        when: { retries: 'up', copies: 1 }, example: { timeout: 200, retries: 3 }, failsOn: ['success', 'latency'],
+      },
     ],
     reading: { title: 'Best practices for partition keys, Amazon DynamoDB docs', url: 'https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html' },
   },

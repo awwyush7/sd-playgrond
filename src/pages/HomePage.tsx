@@ -31,7 +31,7 @@ export function HomePage() {
               </h1>
               <div>
                 <p className="text-[17px] sm:text-[18px] leading-[1.5] text-ink-2">
-                  Each drill is a running simulation with real queues, timeouts and retries. Change the settings, and the simulation decides if your fix works.
+                  Each drill is a running simulation with real queues, timeouts and retries. Change the settings, and it decides if your fix works. If it does not, you find out why.
                 </p>
                 <RouteLink to={next ? { page: 'drill', id: next.id } : { page: 'progress' }} className={`${solid} inline-block mt-5 px-6 py-3.5 text-[17px]`}>
                   {!next ? 'Review what you solved' : solved === 0 ? 'Start the first drill' : 'Start the next drill'}

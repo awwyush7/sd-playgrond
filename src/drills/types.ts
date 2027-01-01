@@ -30,6 +30,21 @@ export interface ChoiceKnob extends KnobBase {
 
 export type Knob = NumberKnob | ChoiceKnob
 
+// What a setting must be for an explanation to apply. 'up' and 'down' are compared with the value the
+// drill starts with, a pair of numbers means from the first to the second, and `above` and `atMost`
+// name another setting to compare with. Settings that are not named can have any value.
+export type Condition = KnobValue | 'up' | 'down' | [number, number] | { above: string } | { atMost: string }
+export type Pattern = Record<string, Condition>
+
+// A change that does not solve the drill, and the reason
+export interface WrongTurn {
+  tried: string                     // what someone would say they did
+  result: string                    // must be true for every attempt that `when` matches
+  when: Pattern | Pattern[]         // with a list, one of them is enough
+  example: KnobValues               // one such attempt. drills.test.ts replays it
+  failsOn: Verdict['failedOn']      // how the example fails
+}
+
 export interface Drill {
   id: string
   title: string
@@ -46,10 +61,11 @@ export interface Drill {
   goal: { minSuccessPct: number; maxP99Ms: number; fromMs: number; untilMs: number; text: string }
   fix: KnobValues      // one set of settings that solves it; there may be others
   hints: string[]
+  wrongTurns: WrongTurn[]  // more of them, for attempts that are too unlikely for the debrief
   debrief: {
     cause: string
     fix: string
-    traps: Array<{ tried: string; result: string }>
+    traps: WrongTurn[]     // the tempting ones
     reading: { title: string; url: string }
   }
 }

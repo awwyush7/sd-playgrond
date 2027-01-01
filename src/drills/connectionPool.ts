@@ -36,13 +36,40 @@ export const connectionPool: Drill = {
     'Compare the 40ms query time with the p99 on the Orders DB. Where is the rest of the time going?',
     'One connection can run 1000 / 40 = 25 queries a second. How many do 3 connections give you, and how many requests arrive?',
   ],
+  wrongTurns: [
+    {
+      tried: 'Fewer connections', result: 'Each connection finishes about 25 queries a second. With fewer of them, even less of the 80 requests get through.',
+      when: { pool: 'down' }, example: { pool: 2 }, failsOn: ['success', 'latency'],
+    },
+    {
+      tried: 'Fewer workers', result: 'Fewer requests wait at the database, and the rest wait for a worker instead. The line only moves.',
+      when: { workers: 'down', pool: [1, 4] }, example: { workers: 50 }, failsOn: ['latency'],
+    },
+    {
+      tried: 'A longer timeout', result: 'Requests may now wait longer before they fail, but the line still grows by 5 requests every second.',
+      when: { timeout: 'up', pool: 3 }, example: { timeout: 10000 }, failsOn: ['latency'],
+    },
+    {
+      tried: 'Enough connections, with a 100ms timeout', result: 'The pool is large enough now, but some normal queries take longer than 100ms, and this timeout cuts them off.',
+      when: { pool: [5, 8], timeout: 100 }, example: { pool: 6, timeout: 100 }, failsOn: ['success'],
+    },
+  ],
   debrief: {
     cause: 'Three connections at 40ms each can finish 75 queries a second, but 80 arrive. The other 5 wait in line, and the line gets longer every second. The query itself never became slow, which is why the database team saw nothing wrong. The time was spent waiting for a connection.',
     fix: 'Little’s law gives the average number of busy connections: 80 requests a second × 0.04 seconds = 3.2. Traffic comes in bunches, so a pool that only covers the average still builds a line. You need some spare connections above 3.2.',
     traps: [
-      { tried: 'More workers', result: 'More requests can now wait at the same time, but the database finishes no more of them.' },
-      { tried: 'A shorter timeout', result: 'Users get an error sooner. The abandoned queries still take their turn on a connection.' },
-      { tried: '4 connections', result: 'This covers the average, but the bursts still queue and p99 stays above the goal.' },
+      {
+        tried: 'More workers', result: 'More requests can now wait at the same time, but the database finishes no more of them.',
+        when: { workers: 'up', pool: [1, 4] }, example: { workers: 400 }, failsOn: ['latency'],
+      },
+      {
+        tried: 'A shorter timeout', result: 'It only decides how soon a user gets an error. The abandoned queries still take their turn on a connection.',
+        when: { timeout: 'down', pool: [1, 4] }, example: { timeout: 300 }, failsOn: ['success', 'latency'],
+      },
+      {
+        tried: '4 connections', result: 'This covers the average, but the bursts still queue and p99 stays above the goal.',
+        when: { pool: 4 }, example: { pool: 4 }, failsOn: ['latency'],
+      },
     ],
     reading: { title: 'About Pool Sizing, from the HikariCP wiki', url: 'https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing' },
   },

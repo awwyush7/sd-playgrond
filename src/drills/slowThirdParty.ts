@@ -41,15 +41,56 @@ export const slowThirdParty: Drill = {
     'A call that gives up has to fail something. Which is better: no page, or a page without a delivery date?',
     'Prices and Stock have to answer for the page to make sense. Whatever timeout you pick must leave them enough time.',
   ],
+  wrongTurns: [
+    {
+      tried: 'All at once, with a timeout in between', result: 'Every courier call that runs into the timeout fails the whole page.',
+      when: { order: 'parallel', courierFails: 'error', timeout: [500, 1950] }, example: { order: 'parallel', timeout: 1000 }, failsOn: ['success', 'latency'],
+    },
+    {
+      tried: 'All at once, with a timeout that is too long', result: 'The courier is slower than this timeout for most pages, so most pages wait for all of it.',
+      when: { order: 'parallel', courierFails: 'continue', timeout: [300, 600] }, example: { order: 'parallel', timeout: 400, courierFails: 'continue' }, failsOn: ['latency'],
+    },
+    {
+      tried: 'All at once and no delivery date, with a long timeout', result: 'The page no longer fails when the courier does, but it still waits for it, and that takes about a second.',
+      when: { order: 'parallel', courierFails: 'continue', timeout: [650, 3000] }, example: { order: 'parallel', courierFails: 'continue' }, failsOn: ['latency'],
+    },
+    {
+      tried: 'Only a shorter timeout', result: 'A courier call that runs into the timeout still fails the whole page, and the three calls still add up.',
+      when: { order: 'sequential', courierFails: 'error', timeout: 'down' }, example: { timeout: 1000 }, failsOn: ['success', 'latency'],
+    },
+    {
+      tried: 'Only the page without a delivery date', result: 'The page no longer fails when the courier does, but it still waits up to 3 seconds for it.',
+      when: { order: 'sequential', courierFails: 'continue', timeout: 3000 }, example: { courierFails: 'continue' }, failsOn: ['latency'],
+    },
+    {
+      tried: 'Fewer workers', result: 'The pages run out of workers even sooner.',
+      when: { workers: 'down', timeout: [2000, 3000] }, example: { workers: 100 }, failsOn: ['success', 'latency'],
+    },
+  ],
   debrief: {
     cause: 'The Product page asked Prices, then Stock, then the courier, one after another. On a normal day that adds up to about 250ms. Today the courier takes about a second, and much longer now and then. Each page held a worker for all of it, so at 200 pages a second the 200 workers ran out, pages queued, and the slowest ones hit the 3-second timeout.',
     fix: 'Three changes. Ask all three at once, so a page waits for its slowest call instead of the sum. Give each call 250ms: enough for Prices and Stock, and a limit on what a slow courier can cost. And show the page without a delivery date when that call fails, but not without a price or a stock level. The courier is still slow, but a page now waits 250ms for it at most.',
     traps: [
-      { tried: 'Only ask all at once', result: 'Pages now wait for the courier alone, which is still about a second.' },
-      { tried: 'A 250ms timeout and no delivery date, still one after another', result: 'Price and stock take about 100ms before the courier is even asked, so a typical page already takes about 350ms.' },
-      { tried: 'All at once with a 250ms timeout, but fail the page', result: 'Pages are fast again, and most of them are errors.' },
-      { tried: 'All at once with a 100ms timeout', result: 'Every slow answer from Stock now fails the page. A page cannot be sold without a stock level.' },
-      { tried: 'More workers', result: 'No page has to queue for a worker any more, but each one still waits about a second.' },
+      {
+        tried: 'Only ask all at once', result: 'Pages now wait for the courier alone, which still takes about a second.',
+        when: { order: 'parallel', courierFails: 'error', timeout: [2000, 3000] }, example: { order: 'parallel' }, failsOn: ['latency'],
+      },
+      {
+        tried: 'A 250ms timeout and no delivery date, still one after another', result: 'Price and stock take about 100ms before the courier is even asked, and the wait for the courier comes on top of that.',
+        when: { order: 'sequential', courierFails: 'continue', timeout: 'down' }, example: { timeout: 250, courierFails: 'continue' }, failsOn: ['latency'],
+      },
+      {
+        tried: 'All at once with a 250ms timeout, but fail the page', result: 'The courier needs longer than that today, so pages are fast again and every one of them is an error.',
+        when: { order: 'parallel', courierFails: 'error', timeout: [100, 450] }, example: { order: 'parallel', timeout: 250 }, failsOn: ['success'],
+      },
+      {
+        tried: 'All at once with a 100ms timeout', result: 'Every slow answer from Stock now fails the page. A page cannot be sold without a stock level.',
+        when: { courierFails: 'continue', timeout: [100, 150] }, example: { order: 'parallel', timeout: 100, courierFails: 'continue' }, failsOn: ['success'],
+      },
+      {
+        tried: 'More workers', result: 'No page has to queue for a worker any more, but each one still waits about a second.',
+        when: { workers: 'up', timeout: [2000, 3000] }, example: { workers: 800 }, failsOn: ['latency'],
+      },
     ],
     reading: { title: 'The Tail at Scale, by Jeffrey Dean and Luiz André Barroso', url: 'https://research.google/pubs/the-tail-at-scale/' },
   },

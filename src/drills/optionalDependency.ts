@@ -37,13 +37,44 @@ export const optionalDependency: Drill = {
     'Look at the workers of the Product API. What are all of them doing?',
     'It takes two decisions: what to show when suggestions fail, and how long to keep asking a service that is down.',
   ],
+  wrongTurns: [
+    {
+      tried: 'Show the page without them, with more workers', result: 'The workers last longer now, but every page still waits for the whole timeout before it loads.',
+      when: { failure: 'fallback', breaker: 0, timeout: [900, 3000], workers: 'up' }, example: { failure: 'fallback', workers: 400 }, failsOn: ['latency'],
+    },
+    {
+      tried: 'Only a shorter timeout', result: 'A page that gets no suggestions in time still fails, and Suggestions now takes about 8 seconds to answer.',
+      when: { failure: 'error', breaker: 0, timeout: 'down' }, example: { timeout: 200 }, failsOn: ['success', 'latency'],
+    },
+    {
+      tried: 'A longer timeout', result: 'Every page now holds its worker for even longer, and Suggestions takes about 8 seconds to answer.',
+      when: { failure: 'error', breaker: 0, timeout: 'up' }, example: { timeout: 3000 }, failsOn: ['success', 'latency'],
+    },
+    {
+      tried: 'More workers', result: 'Every page still waits for suggestions until the timeout, and then it fails.',
+      when: { failure: 'error', breaker: 0, workers: 'up' }, example: { workers: 400 }, failsOn: ['success', 'latency'],
+    },
+    {
+      tried: 'Fewer workers', result: 'The pages run out of workers even sooner.',
+      when: { breaker: 0, workers: 'down', timeout: [500, 3000] }, example: { workers: 50 }, failsOn: ['success', 'latency'],
+    },
+  ],
   debrief: {
     cause: 'Suggestions now takes 8 seconds to answer, and the Product API waits 2 seconds for it on every page. At 120 pages a second, that keeps 240 workers waiting. There are only 100, so new requests have to queue for a worker. A box that nobody needs used up the capacity of the whole page.',
     fix: 'It takes two changes. Show the page without the box when suggestions fail, and stop calling a service that keeps failing. The second part is a circuit breaker. When too many calls fail it opens, and the call is skipped. Every 5 seconds it lets one trial call through, and it closes again when a trial works.',
     traps: [
-      { tried: 'Only show the page without them', result: 'Every page still waits 2 seconds before it gives up on suggestions, so the workers still run out.' },
-      { tried: 'Only stop calling', result: 'The Product API is fast again, but every fast answer is an error.' },
-      { tried: 'Show the page without them, with a 200ms timeout', result: 'The pages load, but all of them are 200ms slower than they need to be.' },
+      {
+        tried: 'Only show the page without them', result: 'Every page still waits for the whole timeout before it gives up on suggestions, so the workers still run out.',
+        when: [{ failure: 'fallback', breaker: 0, timeout: [900, 3000], workers: [50, 100] }, { failure: 'fallback', breaker: 0, timeout: [500, 800], workers: 50 }], example: { failure: 'fallback' }, failsOn: ['success', 'latency'],
+      },
+      {
+        tried: 'Only stop calling', result: 'The Product API is fast again, but every fast answer is an error.',
+        when: { failure: 'error', breaker: 'up' }, example: { breaker: 50 }, failsOn: ['success'],
+      },
+      {
+        tried: 'Show the page without them, with a 200ms timeout', result: 'The pages load, but each of them waits for the whole timeout first. Even 200ms is too long for the goal.',
+        when: [{ failure: 'fallback', breaker: 0, timeout: [200, 800], workers: [100, 400] }, { failure: 'fallback', breaker: 0, timeout: [200, 400], workers: 50 }], example: { failure: 'fallback', timeout: 200 }, failsOn: ['latency'],
+      },
     ],
     reading: { title: 'CircuitBreaker, by Martin Fowler', url: 'https://martinfowler.com/bliki/CircuitBreaker.html' },
   },
