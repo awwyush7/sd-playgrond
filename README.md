@@ -88,16 +88,18 @@ npm run preview # preview the production build locally
 `src/simulation/engine.ts` is a discrete-event simulation. It runs on simulated time with a seeded random generator, so the same graph and seed always give the same result.
 
 - **Traffic** arrives at random (Poisson), so requests bunch up as they do in production.
-- **Services** have a fixed number of workers. A worker is held for the whole request, including the wait on its dependency.
+- **Services** have a fixed number of workers. A worker is held for the whole request, including the wait on its dependencies.
+- **Dependencies** are called one after another or all at once. The service answers when all have answered, or as soon as one fails for good.
 - **Databases** have a connection pool. Queries beyond it wait in line. Connections past `maxThroughput` only make each query slower.
 - **Timeouts** stop the caller from waiting, but the work it asked for still runs.
 - **Retries** use exponential backoff with jitter, and can be limited by a retry budget.
-- **Circuit breakers** look at the last 20 calls. Too many failures open the breaker, and one trial call at a time decides when it closes.
+- **Circuit breakers** look at the last 20 calls to one dependency. Too many failures open the breaker, and one trial call at a time decides when it closes.
 - **Queues** have a limit. Requests beyond it are refused at once.
 - **Caches** either have a fixed hit rate, or keep real entries per key that expire. Requests that miss together can be merged into one.
 - **Keys** decide which shard a request goes to, and one key can be made hotter than the others.
+- **Links** can have a network delay. It is paid on the way there and again on the way back, and it counts against the caller's timeout.
 
-What it does not model yet: network delay, and services that call more than one dependency.
+What it does not model: CPU and memory, bandwidth, autoscaling, and the data itself (whether a write is lost or applied twice).
 
 The dots on the canvas are a sample of the simulated requests. The numbers count all of them.
 

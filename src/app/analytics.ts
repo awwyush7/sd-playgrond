@@ -1,35 +1,52 @@
-import { inject, track, type BeforeSendEvent } from '@vercel/analytics'
+import { inject, pageview, type BeforeSendEvent } from '@vercel/analytics'
+import type { Route } from './route'
 
-// Vercel Web Analytics: page views, plus two events. No cookies and nothing that identifies a person.
-// Only the page names in the query string are sent. A shared system (?g=) holds the whole design,
-// so it is never sent, and neither is anything else in the address.
-const KEPT_PARAMS = ['view', 'drill', 'template']
+/*
+ * Vercel Web Analytics: page views, with no cookies and nothing that identifies a person.
+ *
+ * The free plan counts page views only, and its list of pages leaves out everything after the ? in an
+ * address. Our pages live after the ?, so each view gets a name here, such as /drill/still-down. A
+ * drill that is solved for the first time counts as a view of /drill/still-down/solved.
+ *
+ * The real address is never sent. A shared system (?g=) holds the whole design.
+ */
+const waiting: string[] = []  // names of the views that Vercel's script still has to send, oldest first
+let last = ''
 
-export function cleanUrl(url: string): string {
-  const parsed = new URL(url)
-  const kept = new URLSearchParams()
-  for (const name of KEPT_PARAMS) {
-    const value = parsed.searchParams.get(name)
-    if (value !== null) kept.set(name, value)
+export function nameOf(route: Route): string {
+  switch (route.page) {
+    case 'home': return '/'
+    case 'drill': return `/drill/${route.id}`
+    case 'build': return route.graph ? '/build/shared' : route.template ? `/build/${route.template}` : '/build'
+    case 'progress': return '/progress'
+    case 'privacy': return '/privacy'
   }
-  if (parsed.searchParams.has('g')) kept.set('view', 'shared')
-  const query = kept.toString()
-  return `${parsed.origin}${parsed.pathname}${query ? `?${query}` : ''}`
 }
 
-export function cleanEvent(event: BeforeSendEvent): BeforeSendEvent {
-  return { ...event, url: cleanUrl(event.url) }
+// The script calls this for each view, in the order they were counted. A view without a name is not sent.
+export function nameView(event: BeforeSendEvent): BeforeSendEvent | null {
+  const name = waiting.shift()
+  return name === undefined ? null : { ...event, url: new URL(name, event.url).href }
 }
 
 export function startAnalytics() {
-  inject({ beforeSend: cleanEvent })
+  inject({ beforeSend: nameView, disableAutoTrack: true })
 }
 
-export function trackDrillStart(drillId: string) {
-  track('drill_start', { drill: drillId })
+function count(name: string) {
+  if (name === last) return
+  last = name
+  waiting.push(name)
+  pageview({ path: name })
 }
 
-// `first` is false when the drill was already solved before, on this device or this account
-export function trackDrillSolve(drillId: string, tries: number, first: boolean) {
-  track('drill_solve', { drill: drillId, tries, first })
+export function countPage(route: Route) {
+  const name = nameOf(route)
+  // The builder takes a template or a shared system out of the address once it is open. That is not a new view.
+  if (name === '/build' && last.startsWith('/build/')) return
+  count(name)
+}
+
+export function countSolve(drillId: string) {
+  count(`/drill/${drillId}/solved`)
 }
