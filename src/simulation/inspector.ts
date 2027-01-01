@@ -1,6 +1,7 @@
 import type { AppNode, AppEdge, TraceStep, ClientConfig } from '../types'
 import { routeRequest, resetRouterState } from './router'
 import { nanoid } from 'nanoid'
+import { edgeDelay } from './engine'
 
 export function buildTrace(
   nodes: AppNode[],
@@ -62,6 +63,11 @@ export function buildTrace(
 
     const result = routeRequest(packet, node, edges, nodes, true)
     cumulativeLatency += result.latencyMs
+    // Following a link with a network delay costs that delay on the way there
+    const link = 'edgeId' in result ? edges.find(e => e.id === result.edgeId) : undefined
+    const wire = link && (result.outcome === 'forwarded' || result.outcome === 'cache-miss') ? edgeDelay(link) : 0
+    cumulativeLatency += wire
+    const decision = 'decision' in result && wire > 0 ? `${result.decision} The link adds ${wire}ms.` : undefined
 
     switch (result.outcome) {
       case 'forwarded': {
@@ -69,7 +75,7 @@ export function buildTrace(
           stepIndex,
           nodeId: currentNodeId,
           edgeId: result.edgeId,
-          decision: result.decision,
+          decision: decision ?? result.decision,
           latencyMs: result.latencyMs,
           cumulativeLatencyMs: cumulativeLatency,
           outcome: 'forwarded',
@@ -85,7 +91,7 @@ export function buildTrace(
           stepIndex,
           nodeId: currentNodeId,
           edgeId: result.edgeId,
-          decision: result.decision,
+          decision: decision ?? result.decision,
           latencyMs: result.latencyMs,
           cumulativeLatencyMs: cumulativeLatency,
           outcome: 'cache-miss',

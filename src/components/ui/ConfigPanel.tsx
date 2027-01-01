@@ -7,6 +7,7 @@ import { LoadBalancerPanel } from '../panels/LoadBalancerPanel'
 import { ServicePanel } from '../panels/ServicePanel'
 import { CachePanel } from '../panels/CachePanel'
 import { DatabasePanel } from '../panels/DatabasePanel'
+import { LinksPanel } from '../panels/LinksPanel'
 import { NodeIcon } from '../system/NodeIcon'
 import { LearnPanel } from './LearnPanel'
 
@@ -65,6 +66,7 @@ export function ConfigPanel() {
             {node.data.nodeType === 'service'       && <ServicePanel      nodeId={node.id} />}
             {node.data.nodeType === 'cache'         && <CachePanel        nodeId={node.id} />}
             {node.data.nodeType === 'database'      && <DatabasePanel     nodeId={node.id} />}
+            <div className="mt-4"><LinksPanel nodeId={node.id} /></div>
           </>
         )}
       </div>

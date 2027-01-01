@@ -24,6 +24,8 @@ import { EventQueue } from './eventQueue'
  *  - A cache with a TTL stores real entries per key. While an entry is missing, every request for it
  *    goes to the database, unless the cache merges them into one.
  *  - A request can carry a key. Key-hash routing always sends the same key to the same targets.
+ *  - A link can have a network delay. It is paid on the way there and again on the way back, counts
+ *    against the caller's timeout and holds the caller's worker, but is not part of the far node's time.
  */
 
 export const SERVICE_DEFAULTS = {
@@ -37,6 +39,12 @@ const DATABASE_QUEUE_LIMIT = 20_000
 const METRICS_WINDOW_MS = 2000
 const RETRY_BUDGET_BURST = 10
 const BREAKER_WINDOW = 20  // the breaker judges the last 20 calls
+const MAX_EDGE_DELAY_MS = 10_000
+
+export function edgeDelay(edge: AppEdge): number {
+  const delay = edge.data?.delayMs
+  return typeof delay === 'number' && Number.isFinite(delay) ? Math.min(MAX_EDGE_DELAY_MS, Math.max(0, delay)) : 0
+}
 
 interface Call {
   method: HttpMethod
@@ -154,21 +162,29 @@ export function createSimulation(options: SimulationOptions): Simulation {
 
   function send(edge: AppEdge, from: Pick<Call, 'method' | 'path' | 'key'>, timeoutMs: number, isRetry: boolean, onDone: (ok: boolean) => void) {
     options.onHop?.({ edgeId: edge.id, targetNodeId: edge.target, isRetry })
+    const delay = edgeDelay(edge)
+    // The caller's view: the first of the answer and the timeout counts
+    const settle = (ok: boolean) => {
+      if (call.settled) return
+      call.settled = true
+      onDone(ok)
+    }
     const call: Call = {
       method: from.method, path: from.path, key: from.key, arrivedAt: now, settled: false,
-      onDone: ok => {
-        if (call.settled) return
-        call.settled = true
-        onDone(ok)
-      },
+      // The far node answers; the answer reaches the caller one delay later
+      onDone: delay > 0 ? ok => after(delay, () => settle(ok)) : settle,
     }
-    if (timeoutMs !== Infinity) after(timeoutMs, () => call.onDone(false))
+    if (timeoutMs !== Infinity) after(timeoutMs, () => settle(false))
     if (isLost(edge.target)) {
       // A caller without a timeout of its own notices a dead connection in the end
-      if (timeoutMs === Infinity) after(CLIENT_TIMEOUT_MS, () => call.onDone(false))
+      if (timeoutMs === Infinity) after(CLIENT_TIMEOUT_MS, () => settle(false))
       return
     }
-    arrive(edge.target, call)
+    if (delay === 0) return arrive(edge.target, call)
+    after(delay, () => {
+      call.arrivedAt = now
+      arrive(edge.target, call)
+    })
   }
 
   function arrive(nodeId: string, call: Call) {

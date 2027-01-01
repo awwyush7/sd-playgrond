@@ -21,3 +21,8 @@ test('the line to a failing node is marked', () => {
   const metrics = new Map([['b', { throughput: 10, errorRate: 90, p99Latency: 1, queueDepth: 0, busy: 0, capacity: 1 }]])
   expect(styleEdges(edges, nodes, metrics, new Map(), null).map(e => e.className)).toEqual(['', 'is-failing'])
 })
+
+test('a link with a network delay says how long', () => {
+  const styled = styleEdges([edge('c', 'a', 30), edge('a', 'b')], nodes, new Map(), new Map(), null)
+  expect(styled.map(e => e.label)).toEqual(['30ms', undefined])
+})

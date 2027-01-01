@@ -292,3 +292,49 @@ test('percentile uses the nearest rank', () => {
   expect(percentile([5], 0.99)).toBe(5)
   expect(percentile([], 0.99)).toBe(0)
 })
+
+describe('network delay on an edge', () => {
+  // The same graph with a one-way delay on the link from the API to the database
+  const delayed = (delayMs: number, service: Partial<ServiceConfig> = {}) => {
+    const g = graph(50, 50, service)
+    return { ...g, edges: [g.edges[0], { ...g.edges[1], data: { delayMs } }] }
+  }
+  const mean = (results: RequestResult[]) => results.reduce((sum, r) => sum + r.latency, 0) / results.length
+
+  test('no delay replays exactly like a link without one', () => {
+    expect(run(delayed(0), 20_000).results).toEqual(run(graph(50, 50), 20_000).results)
+  })
+
+  test('is paid on the way there and on the way back', () => {
+    const plain = mean(run(graph(50, 50), 60_000).results)
+    const slow = mean(run(delayed(30), 60_000).results)
+    expect(slow - plain).toBeGreaterThan(55)
+    expect(slow - plain).toBeLessThan(65)
+  })
+
+  test('counts against the timeout of the caller', () => {
+    // 40ms query plus 2 x 40ms on the wire, against a 100ms timeout
+    const { results } = run(delayed(40, { timeoutMs: 100 }), 30_000)
+    expect(results.filter(r => !r.ok).length / results.length).toBeGreaterThan(0.9)
+    const { results: near } = run(graph(50, 50, { timeoutMs: 100 }), 30_000)
+    expect(near.filter(r => !r.ok).length / near.length).toBeLessThan(0.05)
+  })
+
+  test('is not counted in the time of the node at the far end', () => {
+    const plain = run(graph(50, 50), 30_000).sim.metrics().get('db')!.p99Latency
+    const slow = run(delayed(100), 30_000).sim.metrics().get('db')!.p99Latency
+    expect(Math.abs(slow - plain)).toBeLessThan(20)
+  })
+
+  test('holds a worker of the caller while the call is on the wire', () => {
+    // 8 workers, each busy for about 1 + 40 + 2 x 50 ms: about 57 calls a second at most
+    const { results } = run(delayed(50, { workers: 8, queueLimit: 0 }), 30_000)
+    expect(results.filter(r => !r.ok).length).toBeGreaterThan(0)
+    const { results: near } = run(graph(50, 50, { workers: 8, queueLimit: 0 }), 30_000)
+    expect(near.filter(r => !r.ok).length).toBeLessThan(results.filter(r => !r.ok).length)
+  })
+
+  test('the same seed gives the same results', () => {
+    expect(run(delayed(25), 20_000, 3).results).toEqual(run(delayed(25), 20_000, 3).results)
+  })
+})
