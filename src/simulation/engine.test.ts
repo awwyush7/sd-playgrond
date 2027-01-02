@@ -427,3 +427,38 @@ describe('a service with two dependencies', () => {
     expect(b).toEqual(a)
   })
 })
+
+describe('a link the service can do without', () => {
+  const page = (callOrder: 'sequential' | 'parallel', onFailure?: 'error' | 'continue') => ({
+    nodes: [
+      node('client', 'Client', 0, 0, { nodeType: 'client', routes: [{ id: 'r', method: 'GET', path: '/', rps: 50 }] }),
+      node('api', 'API', 0, 0, { nodeType: 'service', latencyMs: 1, errorRate: 0, timeoutMs: 200, callOrder }),
+      node('extra', 'Extra', 0, 0, { nodeType: 'service', latencyMs: 10, errorRate: 0 }),
+      node('core', 'Core', 0, 0, { nodeType: 'service', latencyMs: 20, errorRate: 0 }),
+    ],
+    edges: [edge('client', 'api'), { ...edge('api', 'extra'), ...(onFailure && { data: { onFailure } }) }, edge('api', 'core')],
+  })
+  const down = (nodeId: string) => [{ nodeId, fromMs: 0, untilMs: Infinity, latencyFactor: 1, lostPct: 100 }]
+  const outcome = (g: ReturnType<typeof page>, disturbances: ReturnType<typeof down>) => {
+    let core = 0
+    const results: RequestResult[] = []
+    createSimulation({ ...g, disturbances, seed: 1, onResult: r => results.push(r), onHop: h => { if (h.targetNodeId === 'core') core++ } }).advanceTo(20_000)
+    return { okPct: (100 * results.filter(r => r.ok).length) / results.length, core, results }
+  }
+
+  test.each(['sequential', 'parallel'] as const)('%s: when it fails, the request goes on without it', order => {
+    expect(outcome(page(order), down('extra')).okPct).toBe(0)
+    const carryOn = outcome(page(order, 'continue'), down('extra'))
+    expect(carryOn.okPct).toBe(100)
+    expect(carryOn.core).toBeGreaterThan(900)   // the next call is still made
+  })
+
+  test('a link that must work still fails the request', () => {
+    expect(outcome(page('parallel', 'continue'), down('core')).okPct).toBe(0)
+  })
+
+  test('the caller still waits for it until its timeout', () => {
+    const { results } = outcome(page('parallel', 'continue'), down('extra'))
+    expect(Math.min(...results.map(r => r.latency))).toBeGreaterThanOrEqual(200)
+  })
+})

@@ -117,8 +117,10 @@ export interface AppNodeData extends Record<string, unknown> {
 
 export type AppNode = Node<AppNodeData>
 // delayMs is the one-way network delay of the link, paid on the request and again on the answer
+// onFailure on a link from a service: 'continue' means the service can answer without this call
 export interface AppEdgeData extends Record<string, unknown> {
   delayMs?: number
+  onFailure?: 'error' | 'continue'
 }
 
 export type AppEdge = Edge<AppEdgeData>

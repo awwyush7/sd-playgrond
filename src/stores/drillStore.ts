@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { AppNode, AppEdge } from '../types'
 import type { Drill, KnobValue, KnobValues, Verdict } from '../drills/types'
-import { applyKnobs, initialValues } from '../drills/evaluate'
+import { applyEdgeKnobs, applyKnobs, initialValues } from '../drills/evaluate'
 import { evaluateInBackground } from '../drills/evaluateInBackground'
 import { useGraphStore } from './graphStore'
 import { useSimulationStore } from './simulationStore'
@@ -39,6 +39,12 @@ function pushToCanvas(drill: Drill, values: KnobValues) {
     const config = configs.get(node.id)
     if (config && JSON.stringify(config) !== JSON.stringify(node.data.config)) updateNodeConfig(node.id, config)
   }
+  const links = new Map(applyEdgeKnobs(drill, values).map(e => [e.id, e.data]))
+  const { edges, updateEdgeData } = useGraphStore.getState()
+  for (const edge of edges) {
+    const data = links.get(edge.id)
+    if (data && JSON.stringify(data) !== JSON.stringify(edge.data)) updateEdgeData(edge.id, data)
+  }
 }
 
 export const useDrillStore = create<DrillState & DrillActions>()((set, get) => ({
@@ -55,7 +61,7 @@ export const useDrillStore = create<DrillState & DrillActions>()((set, get) => (
     const graph = useGraphStore.getState()
     const previousGraph = get().previousGraph ?? { nodes: graph.nodes, edges: graph.edges }
     useSimulationStore.getState().stopSimulation()
-    graph.setGraph(applyKnobs(drill, values), drill.graph.edges)
+    graph.setGraph(applyKnobs(drill, values), applyEdgeKnobs(drill, values))
     useSimulationStore.getState().startSimulation({ disturbances: drill.disturbances, startAtMs: drill.liveFromMs })
     set({ drill, values, attempts: [], hintsShown: 0, answerShown: false, testing: false, previousGraph })
   },

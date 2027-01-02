@@ -12,10 +12,10 @@ interface SerializedGraph {
 export function serializeGraph(nodes: AppNode[], edges: AppEdge[]): string {
   const data: SerializedGraph = {
     nodes: nodes.map(({ id, type, position, data }) => ({ id, type, position, data })),
-    edges: edges.map(({ id, source, target, data }) => ({
-      id, source, target, type: 'default',
-      ...(data?.delayMs ? { data: { delayMs: data.delayMs } } : {}),
-    })),
+    edges: edges.map(({ id, source, target, data }) => {
+      const kept = { ...(data?.delayMs && { delayMs: data.delayMs }), ...(data?.onFailure === 'continue' && { onFailure: data.onFailure }) }
+      return { id, source, target, type: 'default', ...(Object.keys(kept).length > 0 && { data: kept }) }
+    }),
   }
   const json = JSON.stringify(data)
   return LZString.compressToEncodedURIComponent(json)

@@ -7,7 +7,8 @@ export type KnobValues = Record<string, KnobValue>
 interface KnobBase {
   id: string
   nodeIds: string[]   // every node the setting applies to
-  field: string       // key in that node's config
+  edgeIds?: string[]  // or every link, when the setting belongs to a link
+  field: string       // key in that node's config, or in the link's data
   label: string
   where: string       // the node name the user sees
 }

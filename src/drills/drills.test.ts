@@ -17,6 +17,11 @@ const FIXES: Record<string, KnobValues[]> = {
   'too-late': [{ timeout: 150 }, { timeout: 100 }, { timeout: 250 }, { webTimeout: 200, webRetries: 2 }],
   'optional-part': [{ failure: 'fallback', breaker: 50 }, { failure: 'fallback', breaker: 10 }, { failure: 'fallback', breaker: 100 }],
   'nobody-buys': [{ queue: 20 }, { queue: 40 }, { queue: 60 }, { queue: 40, workers: 24 }],
+  'waiting-on-the-courier': [
+    { order: 'parallel', timeout: 250, courierFails: 'continue' },
+    { order: 'parallel', timeout: 200, courierFails: 'continue' },
+    { order: 'parallel', timeout: 250, courierFails: 'continue', workers: 400 },
+  ],
 }
 
 const TRAPS: Record<string, Array<[KnobValues, Verdict['failedOn']]>> = {
@@ -62,6 +67,13 @@ const TRAPS: Record<string, Array<[KnobValues, Verdict['failedOn']]>> = {
     [{ workers: 24 }, ['success', 'latency']],
     [{ queue: 0 }, ['success']],
     [{ queue: 2000 }, ['success', 'latency']],
+  ],
+  'waiting-on-the-courier': [
+    [{ order: 'parallel' }, ['latency']],
+    [{ timeout: 250, courierFails: 'continue' }, ['latency']],
+    [{ order: 'parallel', timeout: 250 }, ['success']],
+    [{ order: 'parallel', timeout: 100, courierFails: 'continue' }, ['success']],
+    [{ workers: 800 }, ['latency']],
   ],
 }
 

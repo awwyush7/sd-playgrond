@@ -17,6 +17,7 @@ Built for engineers and learners who want to build intuition about how distribut
 | The retry that never helped | Medium | `?drill=too-late` |
 | The part nobody needs | Medium | `?drill=optional-part` |
 | Everyone waits, nobody buys | Hard | `?drill=nobody-buys` |
+| Waiting on the courier | Hard | `?drill=waiting-on-the-courier` |
 | It recovered, but we did not | Hard | `?drill=still-down` |
 
 A drill is one file in `src/drills/`. "Test this fix" replays the whole incident three times with different traffic, and all three runs must meet the goal. `drills.test.ts` checks that each drill starts broken, that the fixes pass, and that the fixes the debrief calls wrong really fail. Add those cases for every new drill.
@@ -89,7 +90,7 @@ npm run preview # preview the production build locally
 
 - **Traffic** arrives at random (Poisson), so requests bunch up as they do in production.
 - **Services** have a fixed number of workers. A worker is held for the whole request, including the wait on its dependencies.
-- **Dependencies** are called one after another or all at once. The service answers when all have answered, or as soon as one fails for good.
+- **Dependencies** are called one after another or all at once. The service answers when all have answered, or as soon as one fails for good. A link can be marked as one that the service can do without.
 - **Databases** have a connection pool. Queries beyond it wait in line. Connections past `maxThroughput` only make each query slower.
 - **Timeouts** stop the caller from waiting, but the work it asked for still runs.
 - **Retries** use exponential backoff with jitter, and can be limited by a retry budget.

@@ -20,7 +20,8 @@ import { EventQueue } from './eventQueue'
  *  - When a caller times out it stops waiting, but the work it asked for still runs. This wasted
  *    work is what keeps a retry storm alive.
  *  - A service calls every dependency it is connected to, one after another or all at once. It answers
- *    when all have answered, or as soon as one fails for good.
+ *    when all have answered, or as soon as one fails for good. A link marked 'continue' may fail: the
+ *    service waits for it as usual, then carries on without it.
  *  - A circuit breaker watches the last calls to each dependency. When too many fail it opens, and calls
  *    fail at once without being sent. After a cooldown it lets one trial call through.
  *  - A cache with a TTL stores real entries per key. While an entry is missing, every request for it
@@ -409,7 +410,9 @@ export function createSimulation(options: SimulationOptions): Simulation {
       const giveUp = () => finish(cfg.onDependencyFailure === 'fallback')
 
       // One dependency, with its timeout, retries and breaker. Stops retrying once the request is answered.
-      const callOne = (dependency: AppEdge, onDone: (ok: boolean) => void) => {
+      // Reports success for a link the service can do without, even when the call failed.
+      const callOne = (dependency: AppEdge, reportDone: (ok: boolean) => void) => {
+        const onDone = (ok: boolean) => reportDone(ok || dependency.data?.onFailure === 'continue')
         const attempt = (retry: number) => {
           if (answered) return
           const report = askBreaker(node.id, dependency.target, cfg)
