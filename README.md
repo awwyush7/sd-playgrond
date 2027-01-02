@@ -32,6 +32,8 @@ The tests also try every value of every setting on its own. Each one must either
 
 The strips on the home page are one minute of every drill, before and after the fix, taken from the simulation. `drills.test.ts` keeps them in `src/drills/strips.json`. After a wanted change to a drill or the engine, run `npx vitest run -u`.
 
+`docs/media/still-down-dark.mp4` and `still-down-light.mp4` are a 20-second recording of "It recovered, but we did not" for posts: the incident, a longer backoff that fails and says why, then a 10% retry budget that fixes it. `scripts/record-clip.mjs` records them again from the built page; the steps are at the top of that file.
+
 ---
 
 ## What it does
