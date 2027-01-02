@@ -115,7 +115,12 @@ export interface AppNodeData extends Record<string, unknown> {
 }
 
 export type AppNode = Node<AppNodeData>
-export type AppEdge = Edge
+// delayMs is the one-way network delay of the link, paid on the request and again on the answer
+export interface AppEdgeData extends Record<string, unknown> {
+  delayMs?: number
+}
+
+export type AppEdge = Edge<AppEdgeData>
 
 // ─── Simulation Types ────────────────────────────────────────────────────────
 

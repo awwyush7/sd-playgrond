@@ -153,3 +153,46 @@ describe('shared links', () => {
     expect(copy.edges.map(e => [e.source, e.target])).toEqual(edges.map(e => [e.source, e.target]))
   })
 })
+
+describe('network delay on a link', () => {
+  const pack = (value: unknown) => LZString.compressToEncodedURIComponent(JSON.stringify(value))
+  const two = () => {
+    const a = store().addNode('service', { x: 0, y: 0 })
+    const b = store().addNode('database', { x: 200, y: 0 })
+    store().onConnect({ source: a, target: b, sourceHandle: null, targetHandle: null })
+    return store().edges[0].id
+  }
+
+  test('can be set, undone and taken off again', async () => {
+    const id = two()
+    await nextStep()
+    store().setEdgeDelay(id, 40)
+    expect(store().edges[0].data).toEqual({ delayMs: 40 })
+    await nextStep()
+    store().undo()
+    expect(store().edges[0].data?.delayMs).toBeUndefined()
+    store().redo()
+    store().setEdgeDelay(id, 0)
+    expect(store().edges[0].data).toEqual({})
+  })
+
+  test('survives a shared link, and a link without one stays as short as before', () => {
+    const id = two()
+    const plain = serializeGraph(store().nodes, store().edges)
+    store().setEdgeDelay(id, 25)
+    const copy = deserializeGraph(serializeGraph(store().nodes, store().edges))
+    expect(copy.edges[0].data).toEqual({ delayMs: 25 })
+    expect(deserializeGraph(plain).edges[0].data).toBeUndefined()
+    expect(JSON.stringify(deserializeGraph(plain).edges)).not.toContain('delayMs')
+  })
+
+  test('from a link is kept within limits, and anything else on the link is dropped', () => {
+    const base = { id: 'e', source: 'a', target: 'b' }
+    const read = (data: unknown) => deserializeGraph(pack({ nodes: [], edges: [{ ...base, data }] })).edges[0]
+    expect(read({ delayMs: 1e9 }).data).toEqual({ delayMs: 10_000 })
+    expect(read({ delayMs: -5 }).data).toBeUndefined()
+    expect(read({ delayMs: 30, label: 'x', style: {} }).data).toEqual({ delayMs: 30 })
+    expect(() => read({ delayMs: 'slow' })).toThrow()
+    expect(() => read('fast')).toThrow()
+  })
+})

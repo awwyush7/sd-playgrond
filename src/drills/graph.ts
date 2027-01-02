@@ -7,6 +7,6 @@ export function node(id: string, label: string, x: number, y: number, config: No
   }
 }
 
-export function edge(source: string, target: string): AppEdge {
-  return { id: `${source}-${target}`, source, target, type: 'default' }
+export function edge(source: string, target: string, delayMs = 0): AppEdge {
+  return { id: `${source}-${target}`, source, target, type: 'default', ...(delayMs > 0 && { data: { delayMs } }) }
 }

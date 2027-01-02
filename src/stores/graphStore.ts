@@ -91,6 +91,7 @@ interface GraphActions {
   addNode: (nodeType: NodeType, position: XYPosition) => string
   removeNode: (id: string) => void
   updateNodeConfig: (id: string, config: NodeConfig) => void
+  setEdgeDelay: (id: string, delayMs: number) => void
   updateNodeStatus: (id: string, status: NodeStatus) => void
   updateNodeLabel: (id: string, label: string) => void
   setSelectedNode: (id: string | null) => void
@@ -204,6 +205,20 @@ export const useGraphStore = create<GraphStore>()(
           n.id === id ? { ...n, data: { ...n.data, config } } : n
         )
         return { nodes, ...runValidation(nodes, state.edges) }
+      })
+    },
+
+    setEdgeDelay: (id, delayMs) => {
+      get().checkpoint()
+      set(state => {
+        const edges = state.edges.map(e => {
+          if (e.id !== id) return e
+          const data = { ...e.data }
+          if (delayMs > 0) data.delayMs = delayMs
+          else delete data.delayMs
+          return { ...e, data }
+        })
+        return { edges }
       })
     },
 

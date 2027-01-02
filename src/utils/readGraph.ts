@@ -12,6 +12,7 @@ const MAX_NODES = 200
 const MAX_EDGES = 600
 const MAX_ENTRIES = 50
 const MAX_TOTAL_RPS = 2000
+const MAX_EDGE_DELAY_MS = 10_000
 
 type Fields = Record<string, unknown>
 
@@ -117,13 +118,19 @@ function limitTraffic(nodes: AppNode[]): AppNode[] {
   }))
 }
 
+function readEdge(e: Fields): AppEdge {
+  const edge: AppEdge = { id: text(e.id, 'edge id'), source: text(e.source, 'edge source'), target: text(e.target, 'edge target'), type: 'default' }
+  if (e.data === undefined || e.data === null) return edge
+  if (!isObject(e.data)) fail('edge data')
+  const { delayMs } = optional(e.data, 'delayMs', within(0, MAX_EDGE_DELAY_MS))
+  return delayMs ? { ...edge, data: { delayMs } } : edge
+}
+
 export function readGraph(nodes: unknown, edges: unknown): { nodes: AppNode[]; edges: AppEdge[] } {
   const read = list(nodes, 'nodes', MAX_NODES).map(readNode)
   if (new Set(read.map(n => n.id)).size !== read.length) fail('two nodes with the same id')
   return {
     nodes: limitTraffic(read),
-    edges: list(edges, 'edges', MAX_EDGES).map(e => ({
-      id: text(e.id, 'edge id'), source: text(e.source, 'edge source'), target: text(e.target, 'edge target'), type: 'default',
-    })),
+    edges: list(edges, 'edges', MAX_EDGES).map(readEdge),
   }
 }
