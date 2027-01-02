@@ -116,7 +116,9 @@ export function DrillPanel({ drill }: { drill: Drill }) {
         <button onClick={() => void test()} disabled={testing} className={`${solid} w-full h-12 text-[16px]`}>
           {testing ? 'Replaying the incident three times…' : 'Test this fix'}
         </button>
-        <p className="text-[14px] mt-2.5 max-md:hidden">Replays the whole incident three times, with different traffic each time.</p>
+        <p className="text-[14px] mt-2.5 max-md:hidden">
+          Replays the whole incident three times, with different traffic each time. <RouteLink to={{ page: 'how' }} className="underline underline-offset-4 decoration-line-strong hover:text-ink hover:decoration-ink">How it works</RouteLink>
+        </p>
       </div>
     </section>
   )

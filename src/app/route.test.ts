@@ -4,7 +4,7 @@ import { formatRoute, parseRoute, type Route } from './route'
 describe('routes', () => {
   const routes: Route[] = [
     { page: 'home' }, { page: 'drill', id: 'still-down' }, { page: 'build' }, { page: 'build', template: 'db-overload' },
-    { page: 'build', graph: 'N4IgDg-abc' }, { page: 'progress' }, { page: 'privacy' },
+    { page: 'build', graph: 'N4IgDg-abc' }, { page: 'progress' }, { page: 'how' }, { page: 'privacy' },
   ]
   test.each(routes)('a link to %o leads back to it', route => {
     expect(parseRoute(formatRoute(route).slice(1))).toEqual(route)

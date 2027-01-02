@@ -26,7 +26,7 @@ export function ProgressPage() {
           <section className={`${column} pt-10 sm:pt-14 pb-12 sm:pb-16`}>
             <h1 className="display text-[44px] sm:text-[64px] leading-none">{solved.length} of {DRILLS.length} solved</h1>
             <AccountHint />
-            <ul className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 sm:gap-x-8 gap-y-8 mt-10 sm:mt-12">
+            <ul className="grid grid-cols-2 lg:grid-cols-3 gap-x-6 sm:gap-x-8 gap-y-8 mt-10 sm:mt-12">
               {DRILLS.map(drill => {
                 const done = progress[drill.id]?.solved ?? false
                 return (

@@ -19,6 +19,7 @@ export function nameOf(route: Route): string {
     case 'drill': return `/drill/${route.id}`
     case 'build': return route.graph ? '/build/shared' : route.template ? `/build/${route.template}` : '/build'
     case 'progress': return '/progress'
+    case 'how': return '/how-it-works'
     case 'privacy': return '/privacy'
   }
 }
