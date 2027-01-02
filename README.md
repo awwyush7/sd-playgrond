@@ -1,6 +1,6 @@
 # SD Playground
 
-A simulator for distributed systems, with failure drills. A drill opens a system that is already failing. You find the cause, change the settings, and the simulation decides if your fix works. You can also build your own system on the canvas.
+A simulator for distributed systems, with failure drills. A drill opens a system that is already failing. You find the cause, change the settings, and the simulation decides if your fix works. If it does not, the drill tells you why. You can also build your own system on the canvas.
 
 Built for engineers and learners who want to build intuition about how distributed systems behave — not just read about them.
 
@@ -20,7 +20,15 @@ Built for engineers and learners who want to build intuition about how distribut
 | Waiting on the courier | Hard | `?drill=waiting-on-the-courier` |
 | It recovered, but we did not | Hard | `?drill=still-down` |
 
-A drill is one file in `src/drills/`. "Test this fix" replays the whole incident three times with different traffic, and all three runs must meet the goal. `drills.test.ts` checks that each drill starts broken, that the fixes pass, and that the fixes the debrief calls wrong really fail. Add those cases for every new drill.
+A drill is one file in `src/drills/`. "Test this fix" replays the whole incident three times with different traffic, and all three runs must meet the goal. `drills.test.ts` checks that each drill starts broken and that the fixes pass.
+
+A failed attempt gets a reason, in `traps` (also listed in the debrief) or `wrongTurns`. Each of them has:
+
+- `result`: the reason. It has to be true for every attempt that it is shown for.
+- `when`: those attempts, such as `{ workers: 'up', pool: [1, 4] }`.
+- `example` and `failsOn`: one such attempt, which the tests replay to prove that it fails that way.
+
+The tests also try every value of every setting on its own. Each one must either solve the drill or get a reason. If no reason fits an unusual mix of settings, the drill says so, because that is better than a wrong reason.
 
 The strips on the home page are one minute of every drill, before and after the fix, taken from the simulation. `drills.test.ts` keeps them in `src/drills/strips.json`. After a wanted change to a drill or the engine, run `npx vitest run -u`.
 

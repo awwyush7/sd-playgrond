@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import { DRILLS } from '.'
 import { evaluate, initialValues } from './evaluate'
+import { explainAttempt } from './explain'
 import { validateGraph } from '../simulation/validator'
-import type { KnobValues, Verdict } from './types'
+import type { Condition, Drill, Knob, KnobValue, KnobValues, Verdict } from './types'
 
-// Every claim a drill's debrief makes is checked here against the simulation.
+// Every fix, and every wrong turn that a drill talks about, is replayed here.
 const FIXES: Record<string, KnobValues[]> = {
   'slow-orders': [{ pool: 5 }, { pool: 8 }],
   'one-in-three': [
@@ -24,68 +25,28 @@ const FIXES: Record<string, KnobValues[]> = {
   ],
 }
 
-const TRAPS: Record<string, Array<[KnobValues, Verdict['failedOn']]>> = {
-  'slow-orders': [
-    [{ workers: 400 }, ['latency']],
-    [{ timeout: 300 }, ['success', 'latency']],
-    [{ pool: 4 }, ['latency']],
-  ],
-  'one-in-three': [
-    [{ algorithm: 'least-connections' }, ['latency']],
-    [{ timeout: 200, retries: 1 }, ['success']],
-    [{ workers: 32 }, ['latency']],
-  ],
-  'still-down': [
-    [{ retries: 0 }, ['success']],
-    [{ backoff: 1000 }, ['success', 'latency']],
-    [{ retries: 1 }, ['success']],
-  ],
-  'every-ten-seconds': [
-    [{ ttl: 20_000 }, ['success']],
-    [{ pool: 100 }, ['success', 'latency']],
-    [{ timeout: 2000 }, ['success', 'latency']],
-    [{ ttl: 20_000, pool: 100, timeout: 2000 }, ['success']],
-  ],
-  'quiet-shards': [
-    [{ copies: 2 }, ['latency']],
-    [{ pool: 40 }, ['success', 'latency']],
-    [{ timeout: 200, retries: 3 }, ['success', 'latency']],
-  ],
-  'too-late': [
-    [{ webTimeout: 3000 }, ['latency']],
-    [{ retries: 5 }, ['success', 'latency']],
-    [{ webRetries: 1 }, ['latency']],
-  ],
-  'optional-part': [
-    [{ failure: 'fallback' }, ['success', 'latency']],
-    [{ breaker: 50 }, ['success']],
-    [{ failure: 'fallback', timeout: 200 }, ['latency']],
-    [{ failure: 'fallback', workers: 400 }, ['latency']],
-  ],
-  'nobody-buys': [
-    [{ timeout: 9000 }, ['success', 'latency']],
-    [{ workers: 24 }, ['success', 'latency']],
-    [{ queue: 0 }, ['success']],
-    [{ queue: 2000 }, ['success', 'latency']],
-  ],
-  'waiting-on-the-courier': [
-    [{ order: 'parallel' }, ['latency']],
-    [{ timeout: 250, courierFails: 'continue' }, ['latency']],
-    [{ order: 'parallel', timeout: 250 }, ['success']],
-    [{ order: 'parallel', timeout: 100, courierFails: 'continue' }, ['success']],
-    [{ workers: 800 }, ['latency']],
-  ],
+// Mixes that are not in the text of a drill, but that people are likely to try
+const ALSO_FAILS: Record<string, Array<[KnobValues, Verdict['failedOn']]>> = {
+  'every-ten-seconds': [[{ ttl: 20_000, pool: 100, timeout: 2000 }, ['success']]],
 }
 
-test('every drill has fixes and traps to check', () => {
+// The wrong turns are written in the drill, next to the words that the user reads
+const turnsOf = (drill: Drill) => [...drill.debrief.traps, ...drill.wrongTurns]
+
+const everyValueOf = (knob: Knob): KnobValue[] => knob.kind === 'choice'
+  ? knob.options.map(o => o.value)
+  : Array.from({ length: Math.round((knob.max - knob.min) / knob.step) + 1 }, (_, i) => knob.min + i * knob.step)
+
+test('every drill has fixes to check, and wrong turns to explain', () => {
   const ids = DRILLS.map(d => d.id)
   expect(new Set(ids).size).toBe(ids.length)
   expect(Object.keys(FIXES).sort()).toEqual([...ids].sort())
-  expect(Object.keys(TRAPS).sort()).toEqual([...ids].sort())
+  for (const drill of DRILLS) expect(drill.debrief.traps.length).toBeGreaterThanOrEqual(3)
 })
 
 describe.each(DRILLS)('$id', drill => {
-  const verdict = (changes: KnobValues) => evaluate(drill, { ...initialValues(drill), ...changes })
+  const settings = (changes: KnobValues) => ({ ...initialValues(drill), ...changes })
+  const verdict = (changes: KnobValues) => evaluate(drill, settings(changes))
 
   test('starts broken on a valid graph', () => {
     expect(validateGraph(drill.graph.nodes, drill.graph.edges).filter(e => e.type === 'error')).toEqual([])
@@ -100,8 +61,32 @@ describe.each(DRILLS)('$id', drill => {
     expect(verdict(changes)).toMatchObject({ passed: true })
   })
 
-  test.each(TRAPS[drill.id])('trap fails: %o', (changes, failedOn) => {
+  test.each(turnsOf(drill))('fails the way the drill says: $tried', ({ example, failsOn, result }) => {
+    expect(verdict(example).failedOn).toEqual(failsOn)
+    expect(explainAttempt(drill, settings(example))).toContain(result)
+  })
+
+  test.each(ALSO_FAILS[drill.id] ?? [])('also fails: %o', (changes, failedOn) => {
     expect(verdict(changes).failedOn).toEqual(failedOn)
+  })
+
+  // Nobody's first attempt should end with only a number
+  test('a change to any single setting either works or gets a reason', () => {
+    const silent = drill.knobs.flatMap(knob => everyValueOf(knob).filter(value => value !== knob.initial).map(value => ({ [knob.id]: value })))
+      .filter(change => explainAttempt(drill, settings(change)).length === 0)
+    for (const change of silent) expect(verdict(change).passed, JSON.stringify(change)).toBe(true)
+  })
+
+  test('the wrong turns only name settings that the drill has', () => {
+    const knobs = new Map(drill.knobs.map(k => [k.id, k]))
+    for (const { when, example } of turnsOf(drill)) {
+      for (const [id, condition] of [when, example].flat().flatMap(p => Object.entries(p) as Array<[string, Condition]>)) {
+        const knob = knobs.get(id)
+        expect(knob, id).toBeDefined()
+        if (typeof condition === 'object' && !Array.isArray(condition)) expect(knobs.has(Object.values(condition)[0])).toBe(true)
+        if (knob!.kind === 'choice') expect(knob!.options.map(o => o.value)).toContain(condition)
+      }
+    }
   })
 })
 

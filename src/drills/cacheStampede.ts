@@ -37,13 +37,40 @@ export const cacheStampede: Drill = {
     'Watch the Products DB for ten seconds. How many queries does it get while the cache is working, and how many right after the page expires?',
     'Every visitor wants the same page. How many times does the database need to build it?',
   ],
+  wrongTurns: [
+    {
+      tried: 'Keep the page for a shorter time', result: 'The freeze now comes more often, and it is just as bad each time.',
+      when: { ttl: 'down', coalesce: 'off' }, example: { ttl: 5000 }, failsOn: ['success', 'latency'],
+    },
+    {
+      tried: 'A smaller connection pool', result: 'Fewer queries run at once and each of them is faster, but the database still builds only 20 pages a second.',
+      when: { pool: 'down', coalesce: 'off' }, example: { pool: 10 }, failsOn: ['success', 'latency'],
+    },
+    {
+      tried: 'A shorter timeout', result: 'Visitors get the error sooner, and a few more of them get one.',
+      when: { timeout: 'down', coalesce: 'off' }, example: { timeout: 500 }, failsOn: ['success'],
+    },
+    {
+      tried: 'One query at a time, with a short timeout', result: 'One request builds the page now, but that sometimes takes longer than this timeout. Then everyone who waits for it gives up.',
+      when: { coalesce: 'on', timeout: [500, 750] }, example: { coalesce: 'on', timeout: 500, ttl: 20_000 }, failsOn: ['success'],
+    },
+  ],
   debrief: {
     cause: 'Every 10 seconds the page in the cache expires. Until a new one is stored, every visitor is sent to the database, and they all ask for the same page. About 80 copies of one query arrive before the first of them finishes. The database can build 20 pages a second, so the last ones would wait for about 4 seconds, and the Home API gives up after 1.5. This is called a cache stampede.',
     fix: 'Let one request build the page, and let the others wait for its answer. The database gets one query each time instead of about 80, and the visitors who arrive at that moment wait about 300ms. This is often called request coalescing or single flight.',
     traps: [
-      { tried: 'Keep the page for 20 seconds', result: 'The freeze comes half as often, but it is just as bad each time.' },
-      { tried: 'A bigger connection pool', result: 'The database still builds only 20 pages a second. More queries run at once, and each of them is slower.' },
-      { tried: 'A longer timeout', result: 'A few more visitors get the page before the Home API gives up. The rest still fail.' },
+      {
+        tried: 'Keep the page for longer', result: 'The freeze comes less often, but it is just as bad each time.',
+        when: { ttl: 'up', coalesce: 'off' }, example: { ttl: 20_000 }, failsOn: ['success'],
+      },
+      {
+        tried: 'A bigger connection pool', result: 'The database still builds only 20 pages a second. More queries run at once, and each of them is slower.',
+        when: { pool: 'up', coalesce: 'off' }, example: { pool: 100 }, failsOn: ['success', 'latency'],
+      },
+      {
+        tried: 'A longer timeout', result: 'A few more visitors get the page before the Home API gives up. The rest still fail.',
+        when: { timeout: 'up', coalesce: 'off' }, example: { timeout: 2000 }, failsOn: ['success', 'latency'],
+      },
     ],
     reading: { title: 'Scaling Memcache at Facebook, NSDI 2013 (see “leases”)', url: 'https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf' },
   },
