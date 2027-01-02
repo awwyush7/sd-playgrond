@@ -31,6 +31,9 @@ export function PrivacyPage() {
           There are no ads and no tracking cookies. The site is hosted by Vercel, which handles the technical details of each visit, such as the IP address, to deliver the pages.
         </p>
         <p className="mt-3">
+          We count visits with Vercel Web Analytics, which uses no cookies and does not identify you. It receives the name of each page you open, such as a drill, and the first time you solve a drill, that it was solved. It also sees your kind of device and browser, your country and the site that you came from. A shared system is never sent, only that one was opened.
+        </p>
+        <p className="mt-3">
           Questions? <a href={`${REPO_URL}/issues`} target="_blank" rel="noreferrer" className="text-ink underline underline-offset-4 decoration-line-strong hover:decoration-ink">Open an issue on GitHub</a>.
         </p>
       </main>

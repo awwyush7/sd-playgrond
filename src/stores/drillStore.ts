@@ -6,6 +6,7 @@ import { evaluateInBackground } from '../drills/evaluateInBackground'
 import { useGraphStore } from './graphStore'
 import { useSimulationStore } from './simulationStore'
 import { useProgressStore } from './progressStore'
+import { countSolve } from '../app/analytics'
 
 export interface Attempt { values: KnobValues; verdict: Verdict }
 
@@ -94,7 +95,9 @@ export const useDrillStore = create<DrillState & DrillActions>()((set, get) => (
     const verdict = await evaluateInBackground(drill, values)
     if (get().drill !== drill) return  // the user left while the replays were running
     set(s => ({ testing: false, attempts: [...s.attempts, { values, verdict }] }))
+    const solvedBefore = useProgressStore.getState().progress[drill.id]?.solved ?? false
     useProgressStore.getState().recordTest(drill.id, verdict.passed)
+    if (verdict.passed && !solvedBefore) countSolve(drill.id)
     // Start the live system over, or it would show the backlog from before the fix for a while
     if (verdict.passed) get().replay()
   },

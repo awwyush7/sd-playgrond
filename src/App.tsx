@@ -1,4 +1,5 @@
 import { Suspense, useEffect } from 'react'
+import { countPage } from './app/analytics'
 import { lazyPage } from './app/lazyPage'
 import { titleOf } from './app/route'
 import { findDrill } from './drills'
@@ -13,7 +14,10 @@ const BuildPage = lazyPage(() => import('./pages/BuildPage'))
 
 function App() {
   const route = useRouteStore(s => s.route)
-  useEffect(() => { document.title = titleOf(route) }, [route])
+  useEffect(() => {
+    document.title = titleOf(route)
+    countPage(route)
+  }, [route])
   return <Suspense fallback={<p className="p-6 text-[14px] text-ink-3">Loading…</p>}>{pageFor(route)}</Suspense>
 }
 
