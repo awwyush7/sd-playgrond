@@ -6,6 +6,7 @@ import { Field, Group, NumberInput, Select } from './fields'
 export function ServicePanel({ nodeId }: { nodeId: string }) {
   const node = useGraphStore(s => s.nodes.find(n => n.id === nodeId))
   const updateNodeConfig = useGraphStore(s => s.updateNodeConfig)
+  const dependencies = useGraphStore(s => s.edges.filter(e => e.source === nodeId).length)
 
   if (!node || node.data.nodeType !== 'service') return null
   const cfg = node.data.config as ServiceConfig
@@ -44,7 +45,15 @@ export function ServicePanel({ nodeId }: { nodeId: string }) {
         <NumberInput defaultValue={settings.queueLimit} min={0} max={10000} onCommit={v => update({ queueLimit: v })} />
       </Field>
 
-      <Group title="Calls to its dependency">
+      <Group title={dependencies > 1 ? `Calls to its ${dependencies} dependencies` : 'Calls to its dependency'}>
+        {dependencies > 1 && (
+          <Field label="Calls them">
+            <Select
+              value={cfg.callOrder ?? 'sequential'} onChange={v => update({ callOrder: v })}
+              options={[{ value: 'sequential', label: 'One after another' }, { value: 'parallel', label: 'All at once' }]}
+            />
+          </Field>
+        )}
         <Field label="Timeout (ms)">
           <NumberInput defaultValue={settings.timeoutMs} min={10} max={60000} onCommit={v => update({ timeoutMs: v })} />
         </Field>
@@ -65,7 +74,7 @@ export function ServicePanel({ nodeId }: { nodeId: string }) {
             <NumberInput defaultValue={settings.breakerCooldownMs} min={100} max={60000} onCommit={v => update({ breakerCooldownMs: v })} />
           </Field>
         )}
-        <Field label="When the call fails">
+        <Field label={dependencies > 1 ? 'When one of them fails' : 'When the call fails'}>
           <Select
             value={cfg.onDependencyFailure ?? 'error'} onChange={v => update({ onDependencyFailure: v })}
             options={[{ value: 'error', label: 'Return an error' }, { value: 'fallback', label: 'Answer without it' }]}

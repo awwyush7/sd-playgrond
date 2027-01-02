@@ -16,7 +16,7 @@ S = one cycle, M = two or three cycles.
 - [x] (M) Engine: circuit breaker on services (closed, open, half-open), with tests.
 - [x] (M) Drill: missing circuit breaker.
 - [x] (M) Drill: cache stampede.
-- [ ] (M) Engine: services that call two dependencies, with tests.
+- [x] (M) Engine: services that call two dependencies, with tests.
 - [x] (S) Drill progress page: solved drills stored locally, with a short debrief after each solve.
 
 ## Product version (asked for by Ayush on 1 January 2027)
