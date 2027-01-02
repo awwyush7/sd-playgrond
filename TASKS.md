@@ -34,7 +34,7 @@ Similar sites also check a fix with a simulation. What we can be best at is sayi
 - [x] (M) A failed attempt says why it is not enough, and the tests prove every reason.
 - [x] (S) A page that says how the simulation works, what it leaves out and how the drills are checked.
 - [ ] (M) Every drill gets its own address (`/drill/still-down`), title and preview picture, and its incident can be read before any code has loaded. Old `?drill=` links keep working. Needs the Hosting task above first, because GitHub Pages cannot do this.
-- [ ] (S) A 20-second screen recording of “It recovered, but we did not” for posts, made from the real page.
+- [x] (S) A 20-second screen recording of “It recovered, but we did not” for posts, made from the real page.
 
 ## After the launch, most useful first
 
